@@ -23,8 +23,12 @@
   --warning-soft: #fff5e9;
   --backdrop: rgba(32,34,48,.26);
 }
+/* Dark tokens apply when the OS is dark (unless the user forced Light) or the user forced Dark.
+   A media query can't share a selector list with an attribute selector, so the two
+   dark blocks below repeat the same values: keep them in sync. */
 @media (prefers-color-scheme: dark) {
-  :global(:root) {
+  :global(:root:not([data-theme="light"])) {
+    color-scheme: dark;
     --bg: #14151c;
     --surface: #1d1f29;
     --surface-muted: #262835;
@@ -49,6 +53,32 @@
     --backdrop: rgba(0,0,0,.55);
   }
 }
+:global(:root[data-theme="dark"]) {
+  color-scheme: dark;
+  --bg: #14151c;
+  --surface: #1d1f29;
+  --surface-muted: #262835;
+  --surface-translucent: rgba(29,31,41,.75);
+  --border: #2b2e3b;
+  --border-strong: #3a3d4d;
+  --text: #e6e7ee;
+  --text-secondary: #b4b8c6;
+  --text-muted: #8a8fa0;
+  --text-faint: #5f6475;
+  --accent: #6f5ed6;
+  --accent-hover: #7f6fe0;
+  --accent-text: #b3a8f5;
+  --accent-soft: #29254a;
+  --accent-border: #3b3560;
+  --on-accent: #fff;
+  --focus-ring: #8b7af0;
+  --danger: #f08a80;
+  --danger-soft: #3a2326;
+  --warning: #e0b070;
+  --warning-soft: #362b1c;
+  --backdrop: rgba(0,0,0,.55);
+}
+:global(:root[data-theme="light"]) { color-scheme: light; }
 :global(*) { box-sizing: border-box; }
 :global(body) { margin: 0; min-width: 320px; min-height: 100vh; color: var(--text); background: var(--bg); font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
 :global(button), :global(input), :global(textarea) { font: inherit; }
@@ -79,7 +109,8 @@
 .boardName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .activeDot { width: 5px; height: 5px; border-radius: 50%; margin-left: auto; background: var(--accent); }
 .sidebarEmpty { color: var(--text-muted); font-size: 11px; line-height: 1.6; padding: 0 10px; }
-.sidebarBottom { display: flex; align-items: center; gap: 9px; margin-top: auto; padding: 14px 5px 2px; border-top: 1px solid var(--border); }
+.sidebarFooter { margin-top: auto; width: 100%; }
+.sidebarBottom { display: flex; align-items: center; gap: 9px; padding: 14px 5px 2px; border-top: 1px solid var(--border); }
 .avatar { width: 30px; height: 30px; display: grid; place-items: center; color: var(--accent-text); background: var(--accent-soft); border-radius: 50%; font-size: 10px; font-weight: 700; }
 .userInfo { display: grid; gap: 3px; font-size: 10px; }
 .userInfo strong { font-size: 10.5px; font-weight: 600; }
@@ -148,10 +179,17 @@
 .primaryButton:hover { background: var(--accent-hover); }
 .primaryButton:disabled { opacity: .6; cursor: wait; }
 .primaryButton span { font-size: 14px; }
+/* Dark pastels: same rule as the tokens (OS dark and not forced light, or forced dark).
+   The two blocks repeat the same values: keep them in sync. */
 @media (prefers-color-scheme: dark) {
-  .glyph1 { color: #8fd1c6; background: #1e3a36; }
-  .glyph2 { color: #ecc38a; background: #3d3020; }
-  .glyph3 { color: #eaa6b8; background: #3e2630; }
-  .memberOne { color: #f0b9a3; background: #43291f; }
-  .memberTwo { color: #a8d4bb; background: #22382c; }
+  :global(:root:not([data-theme="light"])) .glyph1 { color: #8fd1c6; background: #1e3a36; }
+  :global(:root:not([data-theme="light"])) .glyph2 { color: #ecc38a; background: #3d3020; }
+  :global(:root:not([data-theme="light"])) .glyph3 { color: #eaa6b8; background: #3e2630; }
+  :global(:root:not([data-theme="light"])) .memberOne { color: #f0b9a3; background: #43291f; }
+  :global(:root:not([data-theme="light"])) .memberTwo { color: #a8d4bb; background: #22382c; }
 }
+:global(:root[data-theme="dark"]) .glyph1 { color: #8fd1c6; background: #1e3a36; }
+:global(:root[data-theme="dark"]) .glyph2 { color: #ecc38a; background: #3d3020; }
+:global(:root[data-theme="dark"]) .glyph3 { color: #eaa6b8; background: #3e2630; }
+:global(:root[data-theme="dark"]) .memberOne { color: #f0b9a3; background: #43291f; }
+:global(:root[data-theme="dark"]) .memberTwo { color: #a8d4bb; background: #22382c; }

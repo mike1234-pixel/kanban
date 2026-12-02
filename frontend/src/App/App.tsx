@@ -6,6 +6,7 @@ import EmptyWorkspace from '../EmptyWorkspace'
 import Icon from '../Icon'
 import Modal from '../Modal'
 import TitleEditor from '../TitleEditor'
+import ThemeSwitcher from '../ThemeSwitcher'
 import { useBoardWorkspace } from './AppHook'
 import type { User } from '../api'
 import styles from './App.module.css'
@@ -68,10 +69,13 @@ const App = ({ user, onLogout }: AppProps) => {
             {boards.length === 0 && !boardsQuery.isLoading && <p className={styles.sidebarEmpty}>Your boards will show up here.</p>}
           </div>
         </div>
-        <div className={styles.sidebarBottom}>
-          <div className={styles.avatar}>{user.name.slice(0, 2).toUpperCase()}</div>
-          <div className={styles.userInfo}><strong>{user.name}</strong><span>{user.email}</span></div>
-          <button type="button" className={styles.logoutButton} onClick={onLogout}>Log out</button>
+        <div className={styles.sidebarFooter}>
+          <ThemeSwitcher />
+          <div className={styles.sidebarBottom}>
+            <div className={styles.avatar}>{user.name.slice(0, 2).toUpperCase()}</div>
+            <div className={styles.userInfo}><strong>{user.name}</strong><span>{user.email}</span></div>
+            <button type="button" className={styles.logoutButton} onClick={onLogout}>Log out</button>
+          </div>
         </div>
       </aside>
 

@@ -4,6 +4,10 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { ApiError } from './api'
 import AuthGate from './AuthGate'
 import './a11y.css'
+import { applyTheme, readTheme } from './theme'
+
+// Apply the saved theme before the first render, so a reload doesn't flash the OS theme.
+applyTheme(readTheme())
 
 // If any request gets a 401 (e.g. the session expired), mark the user as logged
 // out, so AuthGate shows the login page.

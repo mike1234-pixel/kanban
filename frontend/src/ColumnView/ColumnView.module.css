@@ -37,7 +37,11 @@
 .addTask:hover { border-color: var(--accent-border); background: var(--surface-translucent); color: var(--accent-text); }
 .addTask span { font-size: 14px; }
 @media (max-width: 760px)  { .column { width: 238px; } }
+/* Dark avatar chips: OS dark and not forced light, or forced dark (see App.module.css).
+   The two blocks repeat the same values: keep them in sync. */
 @media (prefers-color-scheme: dark) {
-  .assigneeAvatar { color: #b9c0ef; background: #2a2f4a; }
-  .avatarRose { color: #eaa6bd; background: #3e2632; }
+  :global(:root:not([data-theme="light"])) .assigneeAvatar { color: #b9c0ef; background: #2a2f4a; }
+  :global(:root:not([data-theme="light"])) .avatarRose { color: #eaa6bd; background: #3e2632; }
 }
+:global(:root[data-theme="dark"]) .assigneeAvatar { color: #b9c0ef; background: #2a2f4a; }
+:global(:root[data-theme="dark"]) .avatarRose { color: #eaa6bd; background: #3e2632; }
