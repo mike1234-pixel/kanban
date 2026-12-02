@@ -870,9 +870,13 @@ Agents can only run in parallel if their tasks are **independent**.
 
 A **worktree** is a second working folder for the same repo, checked out on its own branch.
 
+**With branches only**, you have one folder, `kanban/`, with one branch checked out at a time. `git switch agent/search` changes the files in that folder to match that branch. To look at another branch, you switch again, and the files change again.
+
 ```sh
 git worktree add ../kanban-search -b agent/search
 ```
+
+**Why agents need them:** three agents need three branches checked out **at the same time**. With one folder, agent A switching to its branch would change the files agent B is editing. With three worktrees, each agent has its own folder.
 
 - Each builder works in its own worktree, so agents can't overwrite each other's files or break `main`.
 - Nothing reaches `main` until I merge the branch.
