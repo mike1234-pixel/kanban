@@ -1,0 +1,13 @@
+/* Global accessibility styles. Component styles live in the CSS modules. */
+
+/* A visible focus ring on every keyboard-focused control. `:root` raises the
+   specificity to (0,2,0), so it beats module rules like `.form input { outline: none }`. */
+:root :focus-visible {
+  outline: 2px solid var(--focus-ring, #7562d5);
+  outline-offset: 2px;
+}
+
+/* The card's delete button is hidden until hover; show it when keyboard focus is inside the card too. */
+[data-card]:focus-within [data-card-delete] {
+  display: block;
+}

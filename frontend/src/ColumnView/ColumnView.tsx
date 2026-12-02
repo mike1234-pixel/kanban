@@ -30,10 +30,10 @@ const ColumnView = ({ column, index, draggingId, onAdd, onEdit, onDelete, onDrag
       }}
     >
       <div className={styles.columnHeading}>
-        <div className={`${styles.columnAccent} ${accents[index % accents.length]}`} />
+        <div className={`${styles.columnAccent} ${accents[index % accents.length]}`} aria-hidden="true" />
         <h2>{column.title}</h2>
         <span className={styles.columnCount}>{cards.length}</span>
-        <button className={styles.columnMenu} aria-label={`Options for ${column.title}`} type="button">···</button>
+        <button className={styles.columnMenu} aria-label={`Options for ${column.title}`} type="button"><span aria-hidden="true">···</span></button>
       </div>
 
       <div className={styles.cardStack}>
@@ -42,6 +42,7 @@ const ColumnView = ({ column, index, draggingId, onAdd, onEdit, onDelete, onDrag
           return (
             <article
               key={card.id}
+              data-card
               className={`${styles.taskCard} ${draggingId === card.id ? styles.dragging : ''}`}
               draggable
               onDragStart={(event) => {
@@ -52,25 +53,25 @@ const ColumnView = ({ column, index, draggingId, onAdd, onEdit, onDelete, onDrag
               onDragEnd={() => onDragStart('')}
             >
               <div className={styles.cardMeta}>
-                <span className={`${styles.priority} ${priorities[metaIndex]}`}><i />{priorityLabels[metaIndex]}</span>
-                <button className={styles.cardMenu} type="button" aria-label={`Edit ${card.title}`} onClick={() => onEdit(card)}>···</button>
+                <span className={`${styles.priority} ${priorities[metaIndex]}`}><i aria-hidden="true" />{priorityLabels[metaIndex]}</span>
+                <button className={styles.cardMenu} type="button" aria-label={`Edit ${card.title}`} onClick={() => onEdit(card)}><span aria-hidden="true">···</span></button>
               </div>
               <button className={styles.cardTitle} type="button" onClick={() => onEdit(card)}>{card.title}</button>
               {card.description && <p className={styles.cardDescription}>{card.description}</p>}
               <div className={styles.cardFooter}>
                 <div className={styles.cardAssignee}>
-                  <span className={`${styles.assigneeAvatar} ${cardIndex % 2 ? styles.avatarRose : ''}`}>{['M', 'J', 'A'][cardIndex % 3]}</span>
+                  <span className={`${styles.assigneeAvatar} ${cardIndex % 2 ? styles.avatarRose : ''}`} aria-hidden="true">{['M', 'J', 'A'][cardIndex % 3]}</span>
                   <span>{assignees[cardIndex % 3]}</span>
                 </div>
-                <span className={styles.cardDate}>◷ &nbsp;{['Today', 'Tomorrow', 'Oct 24'][cardIndex % 3]}</span>
+                <span className={styles.cardDate}><span aria-hidden="true">◷ &nbsp;</span>{['Today', 'Tomorrow', 'Oct 24'][cardIndex % 3]}</span>
               </div>
-              <button className={styles.deleteCard} type="button" onClick={() => onDelete(card)} aria-label={`Delete ${card.title}`}>×</button>
+              <button className={styles.deleteCard} data-card-delete type="button" onClick={() => onDelete(card)} aria-label={`Delete ${card.title}`}><span aria-hidden="true">×</span></button>
             </article>
           )
         })}
       </div>
 
-      <button className={styles.addTask} type="button" onClick={onAdd}><span>＋</span> Add task</button>
+      <button className={styles.addTask} type="button" onClick={onAdd}><span aria-hidden="true">＋</span> Add task</button>
     </section>
   )
 }
