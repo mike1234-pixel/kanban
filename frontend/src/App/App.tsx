@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react'
 import CardEditor from '../CardEditor'
 import ColumnView from '../ColumnView'
 import BoardToolbar from '../BoardToolbar'
@@ -18,6 +19,22 @@ const App = ({ user, onLogout }: AppProps) => {
     deleteCard, draggingCardId, editingCard, modal, moveCard, mutation, notice,
     notify, openCard, saveCard, saveTitle, setActiveId, setDraggingCardId, setModal,
   } = workspace
+
+  const [query, setQuery] = useState('')
+  useEffect(() => setQuery(''), [board?.id])
+
+  // Filter on the client: the board's cards are already loaded.
+  const visibleColumns = useMemo(() => {
+    const sorted = columns.slice().sort((a, b) => a.position - b.position)
+    const needle = query.trim().toLowerCase()
+    if (!needle) return sorted
+    return sorted.map((column) => ({
+      ...column,
+      cards: (column.cards ?? []).filter((card) =>
+        card.title.toLowerCase().includes(needle) || (card.description ?? '').toLowerCase().includes(needle)),
+    }))
+  }, [columns, query])
+  const matchCount = visibleColumns.reduce((count, column) => count + (column.cards?.length ?? 0), 0)
 
   return (
     <main className={styles.appShell}>
@@ -96,11 +113,11 @@ const App = ({ user, onLogout }: AppProps) => {
                 <button className={styles.moreButton} type="button" aria-label="More board actions">···</button>
               </div>
             </div>
-            <BoardToolbar cardCount={cardCount} onAddColumn={() => setModal('column')} />
+            <BoardToolbar cardCount={cardCount} matchCount={matchCount} query={query} onQueryChange={setQuery} onAddColumn={() => setModal('column')} />
             {boardQuery.isError && <div className={styles.inlineError}>Could not refresh board details. Showing the latest board list data.</div>}
             <div className={styles.columnsViewport}>
               <div className={styles.columnsGrid}>
-                {columns.length > 0 ? columns.slice().sort((a, b) => a.position - b.position).map((column, index) => (
+                {visibleColumns.length > 0 ? visibleColumns.map((column, index) => (
                   <ColumnView
                     key={column.id}
                     column={column}
