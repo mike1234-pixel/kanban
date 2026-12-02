@@ -7,7 +7,7 @@
   --border: #eceef2;
   --border-strong: #e3e4ea;
   --text: #232735;
-  --text-secondary: #4c5060;
+  --text-secondary: #6b7080;
   --text-muted: #9297a4;
   --text-faint: #b0b4be;
   --accent: #7562d5;
@@ -16,8 +16,8 @@
   --accent-soft: #f1effd;
   --accent-border: #e6e3f3;
   --on-accent: #fff;
-  --focus-ring: #a79ae5;
-  --danger: #be655f;
+  --focus-ring: #7562d5;
+  --danger: #b2463b;
   --danger-soft: #fff0ef;
   --warning: #a77840;
   --warning-soft: #fff5e9;
@@ -148,3 +148,10 @@
 .primaryButton:hover { background: var(--accent-hover); }
 .primaryButton:disabled { opacity: .6; cursor: wait; }
 .primaryButton span { font-size: 14px; }
+@media (prefers-color-scheme: dark) {
+  .glyph1 { color: #8fd1c6; background: #1e3a36; }
+  .glyph2 { color: #ecc38a; background: #3d3020; }
+  .glyph3 { color: #eaa6b8; background: #3e2630; }
+  .memberOne { color: #f0b9a3; background: #43291f; }
+  .memberTwo { color: #a8d4bb; background: #22382c; }
+}

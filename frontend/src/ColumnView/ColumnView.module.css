@@ -37,3 +37,7 @@
 .addTask:hover { border-color: var(--accent-border); background: var(--surface-translucent); color: var(--accent-text); }
 .addTask span { font-size: 14px; }
 @media (max-width: 760px)  { .column { width: 238px; } }
+@media (prefers-color-scheme: dark) {
+  .assigneeAvatar { color: #b9c0ef; background: #2a2f4a; }
+  .avatarRose { color: #eaa6bd; background: #3e2632; }
+}
