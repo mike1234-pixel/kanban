@@ -1886,6 +1886,32 @@ Example: the planner splits "improve the frontend" into accessibility, search an
 In step 9, code sends jobs into a `chan Job` and **several worker goroutines take them**. With agents, the orchestrator is the producer and each agent is a worker.
 </details>
 
+### Swarms
+
+**122a.** What makes a swarm different from orchestrator–worker?
+
+- [ ] A swarm always has more than 10 agents
+- [ ] A swarm's agents all do the same task
+- [x] There's no single orchestrator; agents coordinate through something shared
+- [ ] A swarm's agents can't use tools
+
+<details><summary>Answer</summary>
+
+In our run, **I started every agent and every report came back to me**, so it was orchestrator–worker. In a swarm, agents might claim tasks from a shared list or hand work to each other directly, with nobody directing every step.
+</details>
+
+**122b.** When is a swarm worth it over orchestrator–worker?
+
+- [x] Lots of similar independent work, where handing out tasks becomes the bottleneck
+- [ ] Any job with more than one file
+- [ ] Small, tightly connected changes
+- [ ] Whenever you want more control over the agents
+
+<details><summary>Answer</summary>
+
+Example: converting 200 files. **Ten agents claiming the next file from a shared list** beats one orchestrator handing out 200 tasks. For our 3 frontend tasks, orchestrator–worker was simpler and easier to control.
+</details>
+
 ### Splitting work
 
 **123.** Two agents edit `AppHook.ts` at the same time. What goes wrong, and what is it like?

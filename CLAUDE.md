@@ -147,6 +147,13 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 Working on: step 7 (collaboration). Next: write its `LEARNING.md` entries and `QUIZ.md` questions. Steps 1–6 are complete.
 
 - Before step 7: side quest on multi-agent AI workflows, 7–13 Dec (`ROADMAP.md`, `LEARNING.md` and quiz 119–130). Agents only touch `frontend/`, use existing endpoints, and work on their own branches in git worktrees; nothing merges to `main` without my say-so.
+  - Done (first run, 2 Dec): planner → 3 parallel builders (accessibility, search, dark mode) → reviewer → fixes → merged to `main`. Then one agent added a System/Light/Dark theme switcher.
+  - Lessons:
+    - **Shared contract:** the builders couldn't share files, so the planner fixed 11 CSS variable names that all three used, each with a fallback. That let every branch build alone.
+    - **Bugs that only show when merged:** the reviewer found the light focus ring at 2.5:1. It was fine on each branch alone and only failed once a11y and dark mode were combined. Review the combined result, not just each branch.
+    - **Continuing an agent:** the dark mode builder fixed the review points with its context intact: 3 tool calls, against 9 for its first run.
+    - **One agent was better** for the theme switcher: small, and it touched files from all three tasks.
+    - **Agents only checked their work by reading code**, never in a browser. My manual test found no bugs but did find a design gap (no theme button), which no agent would have raised because the brief didn't ask for one.
 
 - Step 7 changes the schema (`workspaces`, `workspace_members`, moving `boards.owner_id` to `workspace_id`), so every change is a new numbered migration, never an edit to `00001` or `00002`.
 

@@ -51,6 +51,7 @@ Quick reference for the roadmap concepts I've learned.
 - [Side quest: Multi-Agent Workflows](#side-quest-multi-agent-workflows)
   - [Agents and subagents](#agents-and-subagents)
   - [Orchestrator and workers](#orchestrator-and-workers)
+  - [Swarms](#swarms)
   - [Splitting work](#splitting-work)
   - [Isolation: git worktrees](#isolation-git-worktrees)
   - [Verification](#verification)
@@ -857,6 +858,21 @@ One agent, the **orchestrator**, splits a job into tasks, hands each to a **work
 - 🧩 **Pattern: orchestrator–worker** (also called fan-out / fan-in). The same shape as step 9's worker pool: one producer, several workers.
 - A **swarm** usually means many agents with less central control, coordinating with each other. Most working setups are orchestrator–worker.
 - Example here: a planner splits the frontend work into accessibility, search and dark mode; three builders do one each; a reviewer checks them.
+
+### Swarms
+
+A **swarm** is a group of agents with **no single orchestrator**: they coordinate through something shared (a task list, files, or messages to each other). Our run wasn't one: I started every agent and every report came back to me.
+
+| Shape | How it works | Example |
+| --- | --- | --- |
+| **Shared task list** | Each agent claims the next unclaimed task, does it, claims another | Converting 200 files: 10 agents work through the list |
+| **Handoffs** | Specialists pass the work straight to each other | A frontend agent hands an API question to a backend agent |
+| **Independent attempts** | Several agents do the **same** task; results are compared or voted on | 5 agents each design the empty state; I pick one |
+
+- The shared task list is step 9's worker pool again: workers take jobs from a `chan Job` themselves.
+- **Worth it:** lots of similar independent work (too much for one orchestrator to hand out), exploring options, wide research.
+- **Not worth it:** small or tightly connected work, or when you need control. With no coordinator, agents can repeat each other's work, edit the same file, or drift, and nobody has the full picture when debugging.
+- **Start with orchestrator–worker**; move to a swarm only when handing out tasks becomes the bottleneck.
 
 ### Splitting work
 
