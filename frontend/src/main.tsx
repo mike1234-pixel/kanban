@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ApiError } from './api'
 import AuthGate from './AuthGate'
+import './a11y.css'
 
 // If any request gets a 401 (e.g. the session expired), mark the user as logged
 // out, so AuthGate shows the login page.
