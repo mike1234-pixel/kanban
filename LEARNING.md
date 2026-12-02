@@ -48,6 +48,13 @@ Quick reference for the roadmap concepts I've learned.
   - [B-tree indexes](#b-tree-indexes)
   - [`EXPLAIN ANALYZE`](#explain-analyze)
   - [The missing `cards.column_id` index](#the-missing-cardscolumn_id-index)
+- [Side quest: Multi-Agent Workflows](#side-quest-multi-agent-workflows)
+  - [Agents and subagents](#agents-and-subagents)
+  - [Orchestrator and workers](#orchestrator-and-workers)
+  - [Splitting work](#splitting-work)
+  - [Isolation: git worktrees](#isolation-git-worktrees)
+  - [Verification](#verification)
+  - [When not to use it](#when-not-to-use-it)
 
 ## 1. CRUD
 
@@ -372,9 +379,13 @@ The three calls that start and end a transaction in `database/sql`:
 - `tx.Commit()` sends `COMMIT`: every change becomes permanent and visible to other connections at the same moment.
 - `tx.Rollback()` sends `ROLLBACK`: every change since `BEGIN` is thrown away, as if it never ran.
 
-After either one, the connection goes back to the pool and the `tx` can't be used again (calls return `sql.ErrTxDone`).
+A transaction ends in one of **three** ways:
 
-`ctx` is `r.Context()`. If the client disconnects or times out before `Commit`, `database/sql` rolls the transaction back automatically.
+1. `Commit()`
+2. `Rollback()`
+3. **`ctx` is cancelled.** `ctx` is `r.Context()`, so this happens if the client disconnects or times out before `Commit`. `database/sql` then rolls back by itself.
+
+Once it has ended, the connection goes back to the pool and the `tx` can't be used again: any further call returns `sql.ErrTxDone`.
 
 ### `defer tx.Rollback()`
 
@@ -824,5 +835,62 @@ Real result, with 100,000 extra cards added in a transaction and rolled back:
 | Rows read to find 1 | 100,003 | 1 |
 | Time | 3.593 ms | 0.025 ms |
 
-- `ListColumns` also reads every card with no `WHERE` at all (issue #9). The fix joins to `columns` and filters by board, which this index then makes fast.
+- `ListColumns` used to read every card with no `WHERE` at all (issue #9, fixed): it now joins to `columns` and filters by board, so Go gets 1 row instead of 100,003 in the test above.
 - On a tiny local database, `EXPLAIN` may still show `Seq Scan`: with 3 rows, reading them all is cheaper. Plans only change with realistic amounts of data.
+
+## Side quest: Multi-Agent Workflows
+
+Not a backend step: a one-week detour (7–13 Dec), practised on the frontend only, so the roadmap's backend code stays small diffs I read myself.
+
+### Agents and subagents
+
+An **agent** is an AI model in a loop: it reads, decides, uses a tool (read a file, run a command), looks at the result, and repeats until the task is done. A **subagent** is an agent started by another agent to do one task and report back.
+
+- A subagent **starts with an empty context**: it only knows its brief. So the brief must say everything: the goal, which files, the rules, and what "done" means.
+- Example brief: "Keep keyboard focus inside `Modal` while it's open. Only edit `src/Modal/`. Run `pnpm build`. Report what you changed."
+- The parent only sees the final report, not every file the subagent read, which keeps the parent's own context small.
+
+### Orchestrator and workers
+
+One agent, the **orchestrator**, splits a job into tasks, hands each to a **worker** agent, then combines their results.
+
+- 🧩 **Pattern: orchestrator–worker** (also called fan-out / fan-in). The same shape as step 9's worker pool: one producer, several workers.
+- A **swarm** usually means many agents with less central control, coordinating with each other. Most working setups are orchestrator–worker.
+- Example here: a planner splits the frontend work into accessibility, search and dark mode; three builders do one each; a reviewer checks them.
+
+### Splitting work
+
+Agents can only run in parallel if their tasks are **independent**.
+
+- **Give each task its own files.** Two agents editing `AppHook.ts` at once overwrite each other: the same race as two goroutines writing one map with no mutex.
+- Tasks that share a file, or need another task's result, run **one after the other**. Drag and drop and the conflict toast both change `AppHook.ts`, so they're sequential.
+- A natural split here is by component folder: `src/Modal/`, `src/BoardToolbar/`.
+
+### Isolation: git worktrees
+
+A **worktree** is a second working folder for the same repo, checked out on its own branch.
+
+```sh
+git worktree add ../kanban-search -b agent/search
+```
+
+- Each builder works in its own worktree, so agents can't overwrite each other's files or break `main`.
+- Nothing reaches `main` until I merge the branch.
+- `git worktree remove ../kanban-search` deletes the folder; the branch stays until it's merged or deleted.
+
+### Verification
+
+Agents make mistakes and sound confident about them, so **every result gets checked**.
+
+- **Automatic checks:** `pnpm build` (TypeScript errors), tests.
+- **A reviewer agent:** a fresh agent reads the diff against the brief: did it do the task, and stay inside its files?
+- 🧩 **Pattern: generator–critic** (also called maker–checker): one agent produces, a separate one checks. A fresh reviewer doesn't share the builder's assumptions.
+- **A human decides:** I try each branch and merge only what I'm happy with.
+
+### When not to use it
+
+More agents isn't always better.
+
+- **Cost:** each agent reads the code it needs from scratch, so 3 agents cost roughly 3× the tokens of 1, plus the planning and reviewing.
+- **Worth it:** big jobs with independent parts, or wide read-only searches (e.g. checking every quiz answer).
+- **Not worth it:** small or tightly connected changes. A one-line fix, or anything that runs through `AppHook.ts`, is faster with one agent.

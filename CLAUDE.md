@@ -119,6 +119,7 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 - It's a quick reference, not a tutorial: each entry is at most 300 words (aim much shorter), mostly a one-line definition plus a few key bullet points.
 - If the code changes in a way that makes an entry wrong, update the entry.
 - Keep the Contents list at the top in step with the headings: add a link for every new `##` or `###`. The same goes for `LEARNING_GO.md` and `LEARNING_SQL.md`.
+- Side quests (e.g. `## Side quest: Multi-Agent Workflows`) stay at the **bottom** of `LEARNING.md` and `QUIZ.md`, after every roadmap step, so they don't clutter the main backend path. Add new roadmap step sections **above** them, and keep the Contents list in the same order.
 
 ## Go and SQL references
 
@@ -144,6 +145,8 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 <!-- Update this as you progress -->
 
 Working on: step 7 (collaboration). Next: write its `LEARNING.md` entries and `QUIZ.md` questions. Steps 1–6 are complete.
+
+- Before step 7: side quest on multi-agent AI workflows, 7–13 Dec (`ROADMAP.md`, `LEARNING.md` and quiz 119–130). Agents only touch `frontend/`, use existing endpoints, and work on their own branches in git worktrees; nothing merges to `main` without my say-so.
 
 - Step 7 changes the schema (`workspaces`, `workspace_members`, moving `boards.owner_id` to `workspace_id`), so every change is a new numbered migration, never an edit to `00001` or `00002`.
 

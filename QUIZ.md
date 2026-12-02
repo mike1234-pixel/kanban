@@ -1831,3 +1831,161 @@ Our real plan says `Rows Removed by Filter: 2`, which is fine with 3 cards.
 
 Postgres **picks whichever plan is cheaper**. Reading 3 rows directly beats a trip through an index. With thousands of cards, the same query switches to an `Index Scan`.
 </details>
+
+## Side quest: Multi-Agent Workflows
+
+### Agents and subagents
+
+**119.** What is an agent?
+
+- [ ] A chatbot that answers one question and stops
+- [x] An AI model in a loop: decide, use a tool, check the result, repeat
+- [ ] A script that runs the same commands every time
+- [ ] A background goroutine that calls an AI API
+
+<details><summary>Answer</summary>
+
+Example: asked to add search, it **reads `BoardToolbar.tsx`, edits it, runs `pnpm build`, sees a type error, fixes it, and runs the build again**. The loop is what makes it an agent rather than a single answer.
+</details>
+
+**120.** Why must a subagent's brief say everything it needs?
+
+- [ ] Briefs are limited to one line
+- [ ] The subagent can't read files
+- [x] It starts with an empty context and only knows its brief
+- [ ] The parent can't see its report otherwise
+
+<details><summary>Answer</summary>
+
+It hasn't seen your conversation. "Fix the modal" is too vague; **"Keep focus inside `Modal`, only edit `src/Modal/`, run `pnpm build`, report what changed"** gives it the goal, the files, the rules and what "done" means.
+</details>
+
+### Orchestrator and workers
+
+**121.** What does the orchestrator do in an orchestrator–worker setup?
+
+- [ ] Does all the work, while the workers check it
+- [ ] Runs the build for each worker
+- [ ] Merges every branch into `main` automatically
+- [x] Splits the job into tasks, hands them out, and combines the results
+
+<details><summary>Answer</summary>
+
+Example: the planner splits "improve the frontend" into accessibility, search and dark mode, gives one to each builder, then **gathers their reports**. That's fan-out (hand out) and fan-in (combine).
+</details>
+
+**122.** Which part of the roadmap has the same shape as orchestrator–worker?
+
+- [x] Step 9's worker pool: one producer hands jobs to several workers
+- [ ] Step 4's transactions: all or nothing
+- [ ] Step 3's middleware: wrapping a handler
+- [ ] Step 6's migrations: run in order
+
+<details><summary>Answer</summary>
+
+In step 9, code sends jobs into a `chan Job` and **several worker goroutines take them**. With agents, the orchestrator is the producer and each agent is a worker.
+</details>
+
+### Splitting work
+
+**123.** Two agents edit `AppHook.ts` at the same time. What goes wrong, and what is it like?
+
+- [ ] Nothing; git merges every change automatically
+- [x] One overwrites the other's work, like two goroutines writing a map with no mutex
+- [ ] The second agent waits, like `SELECT … FOR UPDATE`
+- [ ] Both get a 409 conflict
+
+<details><summary>Answer</summary>
+
+Two agents writing one file is **a race condition**: whichever saves last wins, and the other's change is lost. The fix is the same idea as a lock: **one owner per file**, or run those tasks one after the other.
+</details>
+
+**124.** Why do drag and drop and the conflict toast run one after the other, not in parallel?
+
+- [ ] Drag and drop needs a new backend endpoint
+- [ ] The toast is too small to give its own agent
+- [ ] Agents can only run one at a time
+- [x] Both change `AppHook.ts`, so they aren't independent
+
+<details><summary>Answer</summary>
+
+**Parallel only works for independent tasks.** Both need `AppHook.ts`, so the second starts once the first is merged. Accessibility (`src/Modal/`) and search (`src/BoardToolbar/`) share no files, so they can run together.
+</details>
+
+### Isolation: git worktrees
+
+**125.** What is a git worktree?
+
+- [ ] A copy of the repo on GitHub
+- [ ] A branch that can't be merged
+- [x] A second working folder for the same repo, on its own branch
+- [ ] A backup of `main`
+
+<details><summary>Answer</summary>
+
+`git worktree add ../kanban-search -b agent/search` makes a folder where the search agent works on branch `agent/search`. **Same repo, separate files**, so agents can't trip over each other.
+</details>
+
+**126.** How does using worktrees protect `main`?
+
+- [x] Agents work on their own branches; nothing reaches `main` until you merge
+- [ ] Worktrees are read-only
+- [ ] Git refuses to commit from a worktree
+- [ ] Each worktree has its own copy of the database
+
+<details><summary>Answer</summary>
+
+Each builder commits to its own branch, like `agent/search`. You **try the branch and merge only what you like**. A bad branch just gets deleted, and `main` is never touched.
+</details>
+
+### Verification
+
+**127.** Why use a separate reviewer agent instead of asking the builder to check its own work?
+
+- [ ] The builder can't run `pnpm build`
+- [ ] Reviewers are a cheaper model
+- [ ] The builder's context is deleted when it finishes
+- [x] A fresh agent doesn't share the builder's assumptions
+
+<details><summary>Answer</summary>
+
+The builder thinks its work is right, which is why it wrote it that way. A fresh reviewer **reads the diff against the brief**: did it do the task, and stay inside `src/Modal/`? This is the generator–critic pattern.
+</details>
+
+**128.** What are the three layers of checking in this side quest?
+
+- [ ] Linting, formatting, spell check
+- [x] Automatic checks (`pnpm build`), a reviewer agent, and you deciding what to merge
+- [ ] Three reviewer agents voting
+- [ ] Unit tests, integration tests, end-to-end tests
+
+<details><summary>Answer</summary>
+
+Each catches different things: **the build** catches type errors, **the reviewer** catches work that misses the brief, and **you** catch UI that works but looks or feels wrong.
+</details>
+
+### When not to use it
+
+**129.** Why don't 3 agents cost the same as 1?
+
+- [ ] Agents pay for each file they edit
+- [x] Each reads the code it needs from scratch, so roughly 3× the tokens, plus planning and review
+- [ ] Parallel agents run slower
+- [ ] They share one context, which gets 3× bigger
+
+<details><summary>Answer</summary>
+
+Each agent starts empty, so **each one reads `App.tsx`, `api.ts` and so on for itself**. Add the planner and the reviewer, and a three-builder run reads far more than one agent doing the same work.
+</details>
+
+**130.** Which job is a poor fit for several agents?
+
+- [ ] Checking every answer in three quiz files
+- [ ] Accessibility, search and dark mode in separate folders
+- [ ] Searching the whole codebase for out-of-date docs
+- [x] A one-line fix in `AppHook.ts`
+
+<details><summary>Answer</summary>
+
+**Small or tightly connected work is faster with one agent.** Splitting a one-line fix adds planning, review and cost for nothing. The other three split into independent parts.
+</details>
