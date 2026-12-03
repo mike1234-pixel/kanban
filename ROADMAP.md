@@ -19,7 +19,7 @@ Work through these in order. Don't add several at once.
 
 ## Side quest
 
-**Multi-agent AI workflows** (one week, not a backend step): agents and subagents, orchestrator–worker, splitting work into independent tasks, isolation with git worktrees, verification (build, reviewer agent, me), and when not to use several agents. Practised on **frontend UI/UX only**, using existing endpoints, so the backend roadmap stays untouched. Exercise: a planner splits 2–3 non-overlapping tasks (e.g. accessibility, search, dark mode), builders work in parallel worktrees, a reviewer checks each branch, and I merge what I like.
+**Multi-agent AI workflows** (one week, not a backend step): agents and subagents, orchestrator–worker, splitting work into independent tasks, isolation with git worktrees, verification (build, reviewer agent, me), and when not to use several agents. Practised on **frontend UI/UX only**, using existing endpoints, so the backend roadmap stays untouched. Exercise: a planner splits 2–3 non-overlapping tasks (e.g. accessibility, search, dark mode), builders work in parallel worktrees, a reviewer checks each branch, and I merge what I like. ✅
 
 ## Schedule
 
@@ -32,7 +32,7 @@ Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary
 | 2 – 15 Nov           | 4. Transactions ✅                            |
 | 16 – 29 Nov          | 5. Concurrency ✅                             |
 | 30 Nov – 13 Dec      | 6. Database tooling + migrations ✅           |
-| 7 – 13 Dec           | Side quest: multi-agent AI workflows          |
+| 7 – 13 Dec           | Side quest: multi-agent AI workflows ✅       |
 | 14 Dec – 3 Jan 2027  | 7. Collaboration (3 weeks, includes holidays) |
 | 4 – 17 Jan           | 8. WebSockets                                 |
 | 18 – 31 Jan          | 9. Background workers                         |

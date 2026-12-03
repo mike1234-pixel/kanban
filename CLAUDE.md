@@ -146,7 +146,7 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 
 Working on: step 7 (collaboration). Next: write its `LEARNING.md` entries and `QUIZ.md` questions. Steps 1–6 are complete.
 
-- Before step 7: side quest on multi-agent AI workflows, 7–13 Dec (`ROADMAP.md`, `LEARNING.md` and quiz 119–130). Agents only touch `frontend/`, use existing endpoints, and work on their own branches in git worktrees; nothing merges to `main` without my say-so.
+- Done (before step 7): side quest on multi-agent AI workflows, 7–13 Dec (`ROADMAP.md`, `LEARNING.md` and quiz 119–130). Agents only touch `frontend/`, use existing endpoints, and work on their own branches in git worktrees; nothing merges to `main` without my say-so.
   - Done (first run, 2 Dec): planner → 3 parallel builders (accessibility, search, dark mode) → reviewer → fixes → merged to `main`. Then one agent added a System/Light/Dark theme switcher.
   - Lessons:
     - **Shared contract:** the builders couldn't share files, so the planner fixed 11 CSS variable names that all three used, each with a fallback. That let every branch build alone.
@@ -154,7 +154,12 @@ Working on: step 7 (collaboration). Next: write its `LEARNING.md` entries and `Q
     - **Continuing an agent:** the dark mode builder fixed the review points with its context intact: 3 tool calls, against 9 for its first run.
     - **One agent was better** for the theme switcher: small, and it touched files from all three tasks.
     - **Agents only checked their work by reading code**, never in a browser. My manual test found no bugs but did find a design gap (no theme button), which no agent would have raised because the brief didn't ask for one.
-  - Next: I revise the side-quest entries and do quiz 119–130 (incl. 122a/122b), then we try a real swarm (no single orchestrator) on the frontend.
+  - Done (swarm run, 3 Dec): phone layout (375px). I wrote a shared task list (10 tasks, one per component folder) in `../kanban-swarm/` (kept outside the repo as a record) and started 3 identical workers; nobody assigned tasks. Each claimed the next task with `mkdir claims/<id>`, did it in its own worktree, wrote `done/<id>.md`, and repeated until none were left. Merged to `main` with one integration fix.
+  - Swarm lessons:
+    - **Atomic claiming works:** `mkdir` checks and creates in one step, so every task had exactly one owner (the same idea as `FOR UPDATE` or a mutex). One worker tried to claim two tasks in one command and the permission check blocked it.
+    - **The work balanced itself:** w1 and w2 did 4 tasks each, w3 did 2 because column-view took longer. No planner needed.
+    - **Nobody owns the seams:** column snapping needed one half in `ColumnView/` and the other in `App/`, two different tasks, so it was half-done until I added `scroll-snap-type` at the end. An orchestrator would have planned it; in a swarm, seams show up only at integration.
+    - **Known gap:** cards can't be moved on touch screens (HTML5 drag and drop doesn't work there).
 
 - Step 7 changes the schema (`workspaces`, `workspace_members`, moving `boards.owner_id` to `workspace_id`), so every change is a new numbered migration, never an edit to `00001` or `00002`.
 
