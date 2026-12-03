@@ -171,6 +171,7 @@
 @media (max-width: 760px)  { .boardControls { gap: 7px; } }
 @media (max-width: 760px)  { .memberStack { display: none; } }
 @media (max-width: 760px)  { .columnsViewport { padding: 20px 17px 35px; } }
+@media (max-width: 480px) { .columnsViewport { scroll-snap-type: x mandatory; } } /* pairs with scroll-snap-align on .column in ColumnView */
 
 @media (max-width: 760px)  { .columnsGrid { gap: 13px; } }
 @media (max-width: 760px)  { .savedIndicator { display: none; } }
