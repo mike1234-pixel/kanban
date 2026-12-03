@@ -12,3 +12,9 @@
 .primaryButton:hover { background: var(--accent-hover); }
 .primaryButton:disabled { opacity: .6; cursor: wait; }
 .primaryButton span { font-size: 14px; }
+
+/* Phones: only ~315px is left beside the collapsed sidebar, so tighten padding and the heading. */
+@media (max-width: 480px)  { .emptyWorkspace { padding: 24px 20px; } }
+@media (max-width: 480px)  { .emptyWorkspace h1 { font-size: 28px; letter-spacing: -1px; overflow-wrap: break-word; } }
+@media (max-width: 480px)  { .emptyWorkspace p { max-width: 100%; font-size: 13px; } }
+@media (max-width: 480px)  { .primaryButton { min-height: 44px; max-width: 100%; padding: 0 16px; font-size: 13px; } }

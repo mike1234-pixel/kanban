@@ -175,6 +175,26 @@
 @media (max-width: 760px)  { .columnsGrid { gap: 13px; } }
 @media (max-width: 760px)  { .savedIndicator { display: none; } }
 
+/* Board drawer: hidden on desktop, where the board list is always shown. On ≤760px the
+   toggle replaces "My boards" and opens the list as a panel beside the collapsed sidebar. */
+.boardsToggle { display: none; }
+@media (max-width: 760px)  { .navItem:not(.boardsToggle) { display: none; } }
+@media (max-width: 760px)  { .boardsToggle { display: flex; font-size: 16px; } }
+@media (max-width: 760px)  { .sidebarSectionOpen { display: block; position: fixed; top: 0; bottom: 0; left: 60px; z-index: 20; width: min(260px, calc(100vw - 60px)); margin: 0; padding: 22px 12px; overflow-y: auto; border-right: 1px solid var(--border); background: var(--surface); box-shadow: 0 5px 20px rgba(34,36,52,.1); } }
+@media (max-width: 760px)  { .sidebarBottom { flex-direction: column; gap: 8px; padding: 12px 0 2px; } }
+@media (max-width: 760px)  { .logoutButton { margin-left: 0; width: 100%; min-height: 40px; padding: 4px 2px; } }
+
+/* Phones: 40px touch targets, and the toast stays inside the screen. */
+@media (max-width: 480px)  { .boardLink, .tinyButton { min-height: 40px; } }
+@media (max-width: 480px)  { .tinyButton { min-width: 40px; } }
+@media (max-width: 480px)  { .helpButton { width: 40px; height: 40px; } }
+@media (max-width: 480px)  { .shareButton, .moreButton, .outlineButton, .primaryButton { min-height: 40px; } }
+@media (max-width: 480px)  { .moreButton { width: 40px; } }
+@media (max-width: 480px)  { .boardHeader { flex-wrap: wrap; gap: 8px; } }
+@media (max-width: 480px)  { .inlineError { margin: 13px 17px 0; } }
+@media (max-width: 480px)  { .toast { left: 72px; right: 12px; justify-content: space-between; } }
+@media (max-width: 480px)  { .toast button { min-width: 40px; min-height: 40px; } }
+
 .primaryButton { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; border: 0; border-radius: 5px; background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 8px rgba(105,85,198,.18); cursor: pointer; font-size: 10px; font-weight: 600; transition: background .15s; }
 .primaryButton:hover { background: var(--accent-hover); }
 .primaryButton:disabled { opacity: .6; cursor: wait; }

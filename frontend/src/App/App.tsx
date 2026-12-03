@@ -24,6 +24,15 @@ const App = ({ user, onLogout }: AppProps) => {
   const [query, setQuery] = useState('')
   useEffect(() => setQuery(''), [board?.id])
 
+  // Phones: the board list is a drawer opened from the collapsed sidebar.
+  const [boardsOpen, setBoardsOpen] = useState(false)
+  useEffect(() => {
+    if (!boardsOpen) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setBoardsOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [boardsOpen])
+
   // Filter on the client: the board's cards are already loaded.
   const visibleColumns = useMemo(() => {
     const sorted = columns.slice().sort((a, b) => a.position - b.position)
@@ -48,17 +57,27 @@ const App = ({ user, onLogout }: AppProps) => {
         <button className={`${styles.navItem} ${styles.navItemActive}`} type="button">
           <Icon>▦</Icon><span>My boards</span><span className={styles.navCount}>{boards.length}</span>
         </button>
-        <div className={styles.sidebarSection}>
+        <button
+          type="button"
+          className={`${styles.navItem} ${styles.boardsToggle} ${boardsOpen ? styles.navItemActive : ''}`}
+          aria-expanded={boardsOpen}
+          aria-controls="board-drawer"
+          aria-label={boardsOpen ? 'Hide boards' : 'Show boards'}
+          onClick={() => setBoardsOpen((open) => !open)}
+        >
+          <Icon>{boardsOpen ? '×' : '☰'}</Icon>
+        </button>
+        <div id="board-drawer" className={`${styles.sidebarSection} ${boardsOpen ? styles.sidebarSectionOpen : ''}`}>
           <div className={styles.sidebarHeading}>
             <span>YOUR BOARDS</span>
-            <button type="button" className={styles.tinyButton} onClick={() => setModal('board')} aria-label="Create a board">＋</button>
+            <button type="button" className={styles.tinyButton} onClick={() => { setModal('board'); setBoardsOpen(false) }} aria-label="Create a board">＋</button>
           </div>
           <div className={styles.boardList}>
             {boards.map((item, index) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveId(item.id)}
+                onClick={() => { setActiveId(item.id); setBoardsOpen(false) }}
                 className={`${styles.boardLink} ${board?.id === item.id ? styles.boardLinkActive : ''}`}
               >
                 <span className={`${styles.boardGlyph} ${styles[`glyph${index % 4}`]}`}>{['◈', '◉', '◇', '▧'][index % 4]}</span>
