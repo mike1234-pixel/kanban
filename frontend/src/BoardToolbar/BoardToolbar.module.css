@@ -12,3 +12,12 @@
 @media (max-width: 760px)  { .toolbarRight { gap: 9px; } }
 
 @media (max-width: 760px) { .filterButton > span:last-child, .taskCount, .toolbarDivider { display: none; } }
+
+@media (max-width: 480px) { .boardToolbar { height: auto; flex: 0 0 auto; flex-wrap: wrap; align-items: center; column-gap: 8px; padding: 0 16px 8px; } }
+@media (max-width: 480px) { .viewTabs { height: 44px; order: 0; } }
+@media (max-width: 480px) { .viewTab, .viewTabActive { min-height: 40px; font-size: 12px; } }
+@media (max-width: 480px) { .toolbarRight { display: contents; } }
+@media (max-width: 480px) { .taskCount { display: inline; order: 1; margin-left: auto; white-space: nowrap; font-size: 12px; } }
+@media (max-width: 480px) { .toolbarRight > :first-child { order: 2; flex: 1 1 160px; min-width: 0; } }
+@media (max-width: 480px) { .filterButton, .addColumnButton { order: 3; height: 40px; flex: 0 0 auto; font-size: 12px; } }
+@media (max-width: 480px) { .filterButton { min-width: 40px; justify-content: center; } }
