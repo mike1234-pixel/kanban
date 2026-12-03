@@ -11,3 +11,9 @@
 .optional { color: var(--text-muted); font-weight: 400; }
 .modalActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }
 .cancelButton { min-height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); color: var(--text-secondary); cursor: pointer; font-size: 10px; }
+
+/* Phones: 16px inputs stop iOS zooming in; buttons share the row and are 40px tall. */
+@media (max-width: 480px)  { .form input, .form textarea { font-size: 16px; } }
+@media (max-width: 480px)  { .form label { font-size: 12px; } }
+@media (max-width: 480px)  { .form small { font-size: 11px; } }
+@media (max-width: 480px)  { .modalActions > button { flex: 1; min-width: 0; min-height: 40px; font-size: 12px; } }
