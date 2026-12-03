@@ -11,3 +11,6 @@
 .optional { color: var(--text-muted); font-weight: 400; }
 .modalActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }
 .cancelButton { min-height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface); color: var(--text-secondary); cursor: pointer; font-size: 10px; }
+@media (max-width: 480px) { .form input, .form textarea { min-height: 40px; font-size: 16px; } }
+@media (max-width: 480px) { .modalActions { flex-wrap: wrap; } }
+@media (max-width: 480px) { .primaryButton, .cancelButton { min-height: 40px; flex: 1 1 0; font-size: 13px; } }
