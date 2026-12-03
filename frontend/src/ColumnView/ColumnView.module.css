@@ -37,6 +37,20 @@
 .addTask:hover { border-color: var(--accent-border); background: var(--surface-translucent); color: var(--accent-text); }
 .addTask span { font-size: 14px; }
 @media (max-width: 760px)  { .column { width: 238px; } }
+@media (max-width: 480px) { .column { width: min(300px, calc(100vw - 100px)); flex: 0 0 auto; scroll-snap-align: start; scroll-margin-left: 16px; } }
+@media (max-width: 480px) { .columnHeading { height: 40px; } }
+@media (max-width: 480px) { .columnHeading h2 { font-size: 13px; } }
+@media (max-width: 480px) { .columnCount { font-size: 11px; } }
+@media (max-width: 480px) { .columnMenu, .cardMenu { min-width: 40px; min-height: 40px; } }
+@media (max-width: 480px) { .columnMenu { margin-right: -8px; } }
+@media (max-width: 480px) { .cardMeta { min-height: 40px; } }
+@media (max-width: 480px) { .cardMenu { margin-right: -8px; } }
+@media (max-width: 480px) { .priority, .cardAssignee, .cardDate { font-size: 11px; } }
+@media (max-width: 480px) { .cardTitle { min-height: 40px; font-size: 14px; } }
+@media (max-width: 480px) { .cardDescription { font-size: 12px; } }
+@media (max-width: 480px) { .assigneeAvatar { width: 22px; height: 22px; font-size: 10px; } }
+@media (max-width: 480px) { .deleteCard { display: block; top: 12px; right: 44px; width: 40px; height: 40px; font-size: 20px; } }
+@media (max-width: 480px) { .addTask { height: 44px; font-size: 13px; } }
 /* Dark avatar chips: OS dark and not forced light, or forced dark (see App.module.css).
    The two blocks repeat the same values: keep them in sync. */
 @media (prefers-color-scheme: dark) {
