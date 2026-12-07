@@ -21,7 +21,7 @@ Work through these in order. Don't add several at once.
 
 **Multi-agent AI workflows** (one week, not a backend step): agents and subagents, orchestrator–worker, splitting work into independent tasks, isolation with git worktrees, verification (build, reviewer agent, me), and when not to use several agents. Practised on **frontend UI/UX only**, using existing endpoints, so the backend roadmap stays untouched. Exercise: a planner splits 2–3 non-overlapping tasks (e.g. accessibility, search, dark mode), builders work in parallel worktrees, a reviewer checks each branch, and I merge what I like. ✅
 
-**AI tooling** (a few days, after step 7, not a backend step): the **harness** (what Claude Code controls around the model: tools, permissions, hooks, context), **skills** (packaged instructions loaded when a task matches), **MCP** (the standard way to plug tools and data into an agent), and **loop engineering** (designing an agent's loop: checks, stop conditions, `/loop`). Exercises on this project: a hook that runs `go vet` after Go edits, a project skill (e.g. "add a quiz entry"), and a read-only Postgres MCP server for the kanban database.
+**AI tooling** (about a week, after step 7, not a backend step): **context and context engineering** (the context window, what fills it, compaction, why subagents start empty and why briefs and CLAUDE.md matter), **tool use** (how a model asks the harness to run a tool and gets the result back), the **harness** (what Claude Code controls around the model: tools, permissions, hooks, context), **skills** (packaged instructions loaded when a task matches), **MCP** (the standard way to plug tools and data into an agent), **prompt injection and agent security** (instructions hidden in text an agent reads; least-privilege access, secrets, permission prompts), **models, cost and effort** (bigger vs smaller models, tokens as cost, how much reasoning to spend), **loop engineering** (designing an agent's loop: checks, stop conditions, `/loop`), and **evals** in brief (fixed test cases to tell whether a prompt or skill change helped). Exercises on this project: a hook that runs `go vet` after Go edits, a project skill (e.g. "add a quiz entry"), and a read-only Postgres MCP server for the kanban database.
 
 ## Schedule
 
@@ -36,7 +36,7 @@ Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary
 | 30 Nov – 13 Dec      | 6. Database tooling + migrations ✅           |
 | 7 – 13 Dec           | Side quest: multi-agent AI workflows ✅       |
 | 14 Dec – 3 Jan 2027  | 7. Collaboration (3 weeks, includes holidays) |
-| Early Jan (3–4 days) | Side quest: AI tooling                         |
+| Early Jan (1 week)   | Side quest: AI tooling                        |
 | 4 – 17 Jan           | 8. WebSockets                                 |
 | 18 – 31 Jan          | 9. Background workers                         |
 | 1 – 14 Feb           | 10. Caching / Redis                           |
