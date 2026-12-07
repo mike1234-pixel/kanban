@@ -867,6 +867,10 @@ users ──< workspace_members >── workspaces ──< boards ──< column
 
 ### Many-to-many: `workspace_members`
 
+It's a list of **who belongs to which workspace, and their role**. One row means one person in one workspace, for example "Bo is a viewer in Ada's team".
+
+When someone opens a board, the app looks them up in this list. If they're not on it, they get `404`. If they are, their role decides what they're allowed to do.
+
 A user can be in many workspaces, and a workspace has many users. Neither table can hold the other's id, so a **join table** sits between them, one row per membership.
 
 ```sql
@@ -878,10 +882,23 @@ CREATE TABLE workspace_members (
 );
 ```
 
-- **Composite primary key:** the *pair* is unique, so a user can't join the same workspace twice. A second insert is a unique violation, mapped to `409` like `USER_EMAIL_TAKEN`.
+- **Composite primary key:** see below.
 - The row also stores a fact about the relationship itself: the **role**.
 - `CHECK` makes any other role impossible (a database constraint, step 3).
 - The key's index starts with `workspace_id`, so "members of workspace X" is fast. "Workspaces of user Y" needs its own index on `user_id`.
+
+**Composite primary key.** A primary key is what makes each row unique. In `users`, it's one column, `id`: no two users can share an id.
+
+A **composite** primary key uses **two columns together**. In `workspace_members`, it's `(workspace_id, user_id)`, so the **pair** can't repeat:
+
+| workspace_id | user_id | |
+| --- | --- | --- |
+| w1 | ada | ✅ |
+| w1 | bo | ✅ (same workspace, different person) |
+| w2 | ada | ✅ (same person, different workspace) |
+| w1 | ada | ❌ rejected: this pair already exists |
+
+So Ada can be in many workspaces, and w1 can have many members, but Ada can't be added to w1 twice. Trying is a unique violation, mapped to `409` like `USER_EMAIL_TAKEN`.
 
 ### Roles and RBAC
 
