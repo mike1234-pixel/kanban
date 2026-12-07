@@ -48,6 +48,16 @@ Quick reference for the roadmap concepts I've learned.
   - [B-tree indexes](#b-tree-indexes)
   - [`EXPLAIN ANALYZE`](#explain-analyze)
   - [The missing `cards.column_id` index](#the-missing-cardscolumn_id-index)
+- [7. Collaboration](#7-collaboration)
+  - [Workspaces](#workspaces)
+  - [Many-to-many: `workspace_members`](#many-to-many-workspace_members)
+  - [Roles and RBAC](#roles-and-rbac)
+  - [404 vs 403, revisited](#404-vs-403-revisited)
+  - [Checking access in the store](#checking-access-in-the-store)
+  - [Personal workspaces](#personal-workspaces)
+  - [Inviting and removing members](#inviting-and-removing-members)
+  - [Data migrations](#data-migrations)
+  - [The concurrency race becomes real](#the-concurrency-race-becomes-real)
 - [Side quest: Multi-Agent Workflows](#side-quest-multi-agent-workflows)
   - [Agents and subagents](#agents-and-subagents)
   - [Orchestrator and workers](#orchestrator-and-workers)
@@ -838,6 +848,120 @@ Real result, with 100,000 extra cards added in a transaction and rolled back:
 
 - `ListColumns` used to read every card with no `WHERE` at all (issue #9, fixed): it now joins to `columns` and filters by board, so Go gets 1 row instead of 100,003 in the test above.
 - On a tiny local database, `EXPLAIN` may still show `Seq Scan`: with 3 rows, reading them all is cheaper. Plans only change with realistic amounts of data.
+
+## 7. Collaboration
+
+Step 3 gave every board one owner. Now a board belongs to a **workspace** (a team), and several users share it, each with a role.
+
+### Workspaces
+
+A **workspace** is a group of users that owns boards together. It's the boundary that data is shared inside, also called a **tenant**: one app, many groups whose data must never mix (multi-tenancy).
+
+```
+users ──< workspace_members >── workspaces ──< boards ──< columns ──< cards
+```
+
+- `boards.owner_id` becomes `boards.workspace_id`: a board belongs to a workspace, not a person.
+- The access question changes from "is this my board?" to "am I a member of this board's workspace, and with what role?"
+- Every user also gets a personal workspace, so working alone still works.
+
+### Many-to-many: `workspace_members`
+
+A user can be in many workspaces, and a workspace has many users. Neither table can hold the other's id, so a **join table** sits between them, one row per membership.
+
+```sql
+CREATE TABLE workspace_members (
+  workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role         TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+  PRIMARY KEY (workspace_id, user_id)
+);
+```
+
+- **Composite primary key:** the *pair* is unique, so a user can't join the same workspace twice. A second insert is a unique violation, mapped to `409` like `USER_EMAIL_TAKEN`.
+- The row also stores a fact about the relationship itself: the **role**.
+- `CHECK` makes any other role impossible (a database constraint, step 3).
+- The key's index starts with `workspace_id`, so "members of workspace X" is fast. "Workspaces of user Y" needs its own index on `user_id`.
+
+### Roles and RBAC
+
+**Role-based access control:** permissions belong to roles, and each member has a role. Code checks the role, never the person.
+
+| Action | viewer | editor | owner |
+| --- | --- | --- | --- |
+| Read boards, columns, cards | ✓ | ✓ | ✓ |
+| Create, edit, move, delete them | | ✓ | ✓ |
+| Invite and remove members, change roles | | | ✓ |
+
+- 🧩 **Pattern: role-based access control (RBAC).**
+- The roles are ordered (viewer < editor < owner), so most checks are "at least editor".
+- A new permission means changing this table in one place, not every handler.
+
+### 404 vs 403, revisited
+
+Step 3 always answered `404`. With sharing, both codes are needed:
+
+- **Not a member → `404`.** As in step 3: you mustn't even learn the board exists.
+- **A member whose role can't do this → `403`.** A viewer can already see the board, so hiding it is pointless; `403` tells them why the edit failed.
+- Check in that order: membership first (404), then role (403).
+
+Example: Bo is a viewer in Ada's team. `GET /boards/b1` → `200`, `PUT /boards/b1` → `403`. Carol isn't a member: `404` for both. The `403` gets one shared error code (e.g. `FORBIDDEN`), because it means the same thing on every endpoint.
+
+### Checking access in the store
+
+Today a write runs `WHERE id = $1 AND owner_id = $2`, and 0 rows means `404`. But a single "0 rows" can't tell `403` from `404`.
+
+So the store first looks up **the caller's role** for the board's workspace:
+
+```sql
+SELECT m.role
+FROM boards b
+JOIN workspace_members m ON m.workspace_id = b.workspace_id
+WHERE b.id = $1 AND m.user_id = $2
+```
+
+- No row → not a member (or no such board) → `404`.
+- Role too low for this action → `403`.
+- Otherwise, do the write.
+- Columns and cards join up the same chain: `cards → columns → boards → workspace_members`.
+- The store returns sentinel errors (e.g. `ErrNotFound`, `ErrForbidden`) and the handler maps them to `404` and `403`, just as `ErrVersionConflict` maps to `409`.
+
+### Personal workspaces
+
+At sign-up, every user gets their own workspace, with themselves as owner. So "my boards" still works, and every board always has a workspace.
+
+- `POST /users` now writes three rows: the user, the workspace and the membership.
+- That's step 4 again: **one transaction**. Without it, a crash halfway leaves a user with no workspace.
+
+### Inviting and removing members
+
+The simplest invite: an owner adds an **existing user, by email, with a role** (e.g. `POST /workspaces/{id}/members`). No emails or pending invites yet; sending emails belongs to step 9's background workers.
+
+- Only owners can invite, remove members, or change roles.
+- Rule: a workspace always keeps **at least one owner**. Removing or demoting the last owner → `409`.
+- That rule is a check-then-act. Two owners demoting each other at the same moment could both see "another owner exists" and both succeed, leaving none: step 5's race. Fix: in one transaction, lock the workspace's owner rows with `SELECT … FOR UPDATE` before checking.
+- Removing a member deletes one `workspace_members` row. The boards stay (they belong to the workspace); the removed user now gets `404`s.
+
+### Data migrations
+
+A **schema migration** changes tables; a **data migration** moves existing rows to fit. Moving `owner_id` to `workspace_id` needs both, done in safe steps:
+
+1. **Expand:** create `workspaces` and `workspace_members`; add `boards.workspace_id` as **nullable**.
+2. **Backfill:** give every user a personal workspace and owner membership (`INSERT … SELECT … FROM users`), then set each board's `workspace_id` to its owner's workspace (`UPDATE … FROM`).
+3. **Contract:** make `workspace_id` `NOT NULL`, index it, and drop `owner_id`, once no code uses it.
+
+- 🧩 **Pattern: expand–contract** (also called parallel change): add the new shape, move the data, then remove the old shape.
+- Why not one step? Postgres can't add a `NOT NULL` column while existing rows have no value, and code still reading `owner_id` would break halfway through.
+- Each step is a new goose migration (`00003`, …). Never edit `00001` or `00002`.
+- Check the backfill: `SELECT count(*) FROM boards WHERE workspace_id IS NULL` must be `0`.
+
+### The concurrency race becomes real
+
+Until now only one person could touch a board, so step 5's races needed two browser tabs. Now Ada and Bo can both act on the same card.
+
+- **Moves:** `MoveCard`'s `SELECT … FOR UPDATE` makes the second move wait, then read the new column, so the history stays correct.
+- **Edits:** the `version` check turns the second save into `409 CARD_VERSION_CONFLICT`, and the frontend reloads the board.
+- Nothing new to build: this is where step 5's work pays off. Step 8's WebSockets will then show the other person's change live.
 
 ## Side quest: Multi-Agent Workflows
 

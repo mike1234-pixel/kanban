@@ -1832,6 +1832,266 @@ Our real plan says `Rows Removed by Filter: 2`, which is fine with 3 cards.
 Postgres **picks whichever plan is cheaper**. Reading 3 rows directly beats a trip through an index. With thousands of cards, the same query switches to an `Index Scan`.
 </details>
 
+## 7. Collaboration
+
+### Workspaces
+
+**131.** What is a workspace (tenant)?
+
+- [ ] A user's private copy of every board
+- [x] A group of users that owns boards together, whose data stays separate from other groups
+- [ ] A Postgres schema created for each user
+- [ ] A browser tab with its own session
+
+<details><summary>Answer</summary>
+
+Ada's team workspace owns board `b1`; Bo, a member, can see it; Carol, in another workspace, can't. **The workspace is the boundary data is shared inside.** One app serving many such groups is multi-tenancy.
+</details>
+
+**132.** What replaces `boards.owner_id` in step 7?
+
+- [ ] `boards.user_ids`, an array of everyone allowed in
+- [ ] A `board_members` row for each user and board
+- [ ] Nothing; `owner_id` stays and members are added beside it
+- [x] `boards.workspace_id`: a board belongs to a workspace, not a person
+
+<details><summary>Answer</summary>
+
+Access moves up a level: **instead of "is this my board?", it's "am I a member of this board's workspace, and with what role?"** Membership is stored once per workspace, not once per board.
+</details>
+
+### Many-to-many: `workspace_members`
+
+**133.** Why does many-to-many need a join table?
+
+- [x] Neither table can hold the other's id, so each membership is its own row
+- [ ] Postgres doesn't allow two foreign keys in one table
+- [ ] Join tables make queries faster than arrays
+- [ ] It's needed only when the relationship has a role
+
+<details><summary>Answer</summary>
+
+Ada is in 3 workspaces and her team workspace has 5 users. A single `workspace_id` on `users` can't hold 3 values. **One `workspace_members` row per (workspace, user) pair** can, and it has room for the role too.
+</details>
+
+**134.** What does `PRIMARY KEY (workspace_id, user_id)` guarantee?
+
+- [ ] Each user is in only one workspace
+- [ ] Each workspace has only one member
+- [x] The same user can't be added to the same workspace twice
+- [ ] Both columns are indexed separately
+
+<details><summary>Answer</summary>
+
+It's a **composite key: the pair must be unique**, not each column. Ada can be in many workspaces, and a workspace has many users, but adding Ada to `w1` twice is a unique violation, mapped to `409`.
+</details>
+
+**135.** "Members of workspace X" is fast with the composite key. Why isn't "workspaces of user Y"?
+
+- [ ] Composite keys aren't indexed
+- [x] The index starts with `workspace_id`, so finding by `user_id` alone needs its own index
+- [ ] `user_id` can't be indexed because it's a foreign key
+- [ ] Postgres can only use one index per table
+
+<details><summary>Answer</summary>
+
+The B-tree is sorted by `workspace_id` first, then `user_id`, so Ada's rows are scattered: one under `w1`, one under `w7`, one under `w9`. **Finding them by `user_id` alone means reading the whole index.** A separate index on `user_id` sorts them together (step 6).
+</details>
+
+### Roles and RBAC
+
+**136.** What is role-based access control?
+
+- [ ] Each user gets their own list of allowed actions
+- [ ] Access is decided by the user's IP address
+- [ ] Owners decide case by case who may do what
+- [x] Permissions belong to roles; each member has a role, and code checks the role
+
+<details><summary>Answer</summary>
+
+Code asks **"is Bo at least an editor here?"**, never "is this Bo?". To let viewers comment, you change the viewer row of the permission table once, not every handler.
+</details>
+
+**137.** Which role can invite members and change roles?
+
+- [ ] Editor and owner
+- [x] Owner only
+- [ ] Any member
+- [ ] Viewer and owner
+
+<details><summary>Answer</summary>
+
+Viewers read; editors read and change boards, columns and cards; **only owners manage membership**. Otherwise an editor could promote themselves to owner.
+</details>
+
+### 404 vs 403, revisited
+
+**138.** Carol isn't a member of Ada's workspace and requests `GET /boards/b1`. What does she get, and why?
+
+- [x] `404`, so she can't even learn the board exists
+- [ ] `403`, because she's logged in but not allowed
+- [ ] `401`, because she isn't a member
+- [ ] `200` with an empty board
+
+<details><summary>Answer</summary>
+
+Same rule as step 3: **to a non-member, someone else's board looks exactly like a missing one.** A `403` would confirm `b1` exists, which leaks information.
+</details>
+
+**139.** Bo is a viewer and tries `PUT /boards/b1`. Why `403` here instead of `404`?
+
+- [ ] Viewers are never allowed to know `404` exists
+- [ ] `403` is always used for writes
+- [x] He can already see the board, so hiding it is pointless; `403` explains why the edit failed
+- [ ] `404` is only for `GET` requests
+
+<details><summary>Answer</summary>
+
+`GET /boards/b1` gives Bo `200`, so pretending it's missing on `PUT` would be confusing and hides nothing. **`403` means "it exists and you can see it, but your role can't do this."**
+</details>
+
+**140.** In which order should the access checks run?
+
+- [ ] Role first, then membership
+- [x] Membership first (`404`), then role (`403`)
+- [ ] Only role; membership is implied
+- [ ] Either order gives the same result
+
+<details><summary>Answer</summary>
+
+**A non-member has no role to check.** If role came first, Carol might get `403` instead of `404`, confirming the board exists.
+</details>
+
+### Checking access in the store
+
+**141.** Why can't `WHERE id = $1 AND owner_id = $2` style queries alone tell `403` from `404`?
+
+- [ ] Postgres can't return two kinds of error
+- [ ] `RowsAffected` doesn't work with joins
+- [ ] They return `403` for everything
+- [x] "0 rows" looks the same whether you're not a member or just lack the role
+
+<details><summary>Answer</summary>
+
+So the store first **looks up the caller's role** for the board's workspace. No row → `404`; role too low → `403`; otherwise the write runs.
+</details>
+
+**142.** How does the handler turn the store's answer into `404` or `403`?
+
+- [x] The store returns sentinel errors (e.g. `ErrNotFound`, `ErrForbidden`) and the handler maps them
+- [ ] The store writes the status code to the response
+- [ ] The handler reads the error's message text
+- [ ] The middleware decides from the URL
+
+<details><summary>Answer</summary>
+
+The same pattern as **`ErrVersionConflict` → `409`**: the store reports what happened, the handler chooses the status code, and messages come from the handler, never from `err.Error()`.
+</details>
+
+### Personal workspaces
+
+**143.** Why does `POST /users` need a transaction once personal workspaces exist?
+
+- [ ] Transactions make inserts faster
+- [ ] Postgres requires one for foreign keys
+- [x] It writes three rows (user, workspace, membership), and a crash halfway would leave a user with no workspace
+- [ ] To lock the email so nobody else can register it
+
+<details><summary>Answer</summary>
+
+Step 4 again: **all three rows or none.** Without it, a failure after inserting the user leaves Ada able to log in but with nowhere to create boards.
+</details>
+
+**144.** What does a personal workspace give a solo user?
+
+- [ ] A separate database
+- [x] Somewhere their boards belong, so every board always has a workspace
+- [ ] Owner rights in every workspace
+- [ ] A way to skip logging in
+
+<details><summary>Answer</summary>
+
+Since **every board must have a `workspace_id`**, a user with no team still needs a workspace. Theirs has one member, themselves, as owner.
+</details>
+
+### Inviting and removing members
+
+**145.** What's the simplest kind of invite in this step?
+
+- [ ] An email with a sign-up link
+- [ ] A shareable link anyone can open
+- [x] An owner adds an existing user by email, with a role
+- [ ] A user requests to join and an owner approves
+
+<details><summary>Answer</summary>
+
+It's just **one `workspace_members` insert** (e.g. `POST /workspaces/{id}/members`). Sending real emails waits for step 9's background workers.
+</details>
+
+**146.** Two owners demote each other at the same moment. What can go wrong, and what fixes it?
+
+- [ ] Nothing; the `CHECK` constraint prevents it
+- [ ] Both get `409`, which is fine
+- [ ] The second request waits forever
+- [x] Both see "another owner exists", both succeed, no owners are left; fix it with `SELECT … FOR UPDATE` in a transaction
+
+<details><summary>Answer</summary>
+
+"At least one owner" is a **check-then-act**, step 5's race. Locking the owner rows makes the second request wait, re-check, find it's the last owner, and get `409`.
+</details>
+
+**147.** When a member is removed, what happens to the boards they made?
+
+- [ ] They're deleted with the member
+- [ ] They move to the member's personal workspace
+- [x] They stay: boards belong to the workspace, not the person
+- [ ] They become read-only
+
+<details><summary>Answer</summary>
+
+Removing Bo deletes **one `workspace_members` row**. Boards he created belong to the workspace, so the team keeps them; Bo now gets `404` for them.
+</details>
+
+### Data migrations
+
+**148.** What's the difference between a schema migration and a data migration?
+
+- [ ] A data migration only runs in production
+- [x] A schema migration changes tables; a data migration moves existing rows to fit
+- [ ] A schema migration can't be undone
+- [ ] They're the same thing with different names
+
+<details><summary>Answer</summary>
+
+Adding `boards.workspace_id` is schema. **Filling it in for every existing board** (from its owner's personal workspace) is data. Moving `owner_id` needs both.
+</details>
+
+**149.** In expand–contract, why is `boards.workspace_id` added as nullable first?
+
+- [ ] Nullable columns are faster
+- [ ] goose can't add `NOT NULL` columns
+- [ ] So boards can stay without a workspace for good
+- [x] Existing boards have no value yet; `NOT NULL` comes after the backfill fills them
+
+<details><summary>Answer</summary>
+
+**Expand** (nullable column), **backfill** (`UPDATE … FROM`), then **contract** (`SET NOT NULL`, drop `owner_id`). Check before contracting: `SELECT count(*) FROM boards WHERE workspace_id IS NULL` must be `0`.
+</details>
+
+### The concurrency race becomes real
+
+**150.** Ada and Bo both save edits to the same card, both started from version 3. What happens?
+
+- [x] The first save wins; the second gets `409 CARD_VERSION_CONFLICT` and the board reloads
+- [ ] Both saves succeed and the last one wins
+- [ ] The second save waits until the first commits, then overwrites it
+- [ ] Both get `409`
+
+<details><summary>Answer</summary>
+
+Step 5's **optimistic check**: `UPDATE … WHERE version = 3` matches for the first save, which bumps it to 4, and matches nothing for the second. Before step 7 this needed two tabs; now it's two people.
+</details>
+
 ## Side quest: Multi-Agent Workflows
 
 ### Agents and subagents

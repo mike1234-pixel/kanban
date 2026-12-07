@@ -144,7 +144,9 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 
 <!-- Update this as you progress -->
 
-Working on: step 7 (collaboration). Next: write its `LEARNING.md` entries and `QUIZ.md` questions. Steps 1–6 are complete.
+Working on: step 7 (collaboration). Its `LEARNING.md` entries and quiz questions 131–150 are written. Next: I revise, quiz, then we implement. Steps 1–6 are complete.
+
+- After step 7: side quest on AI tooling (harness, skills, MCP, loop engineering), a few days in early January. Its entries and quiz get written when it starts.
 
 - Done (before step 7): side quest on multi-agent AI workflows, 7–13 Dec (`ROADMAP.md`, `LEARNING.md` and quiz 119–130). Agents only touch `frontend/`, use existing endpoints, and work on their own branches in git worktrees; nothing merges to `main` without my say-so.
   - Done (first run, 2 Dec): planner → 3 parallel builders (accessibility, search, dark mode) → reviewer → fixes → merged to `main`. Then one agent added a System/Light/Dark theme switcher.
