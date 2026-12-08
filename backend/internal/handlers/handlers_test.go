@@ -36,7 +36,8 @@ type testStore struct {
 	getSessionUser func(tokenHash string) (models.User, error)
 	deleteSession  func(tokenHash string) error
 
-	updateBoard func(models.Board) (bool, error)
+	updateBoard func(board models.Board, userID string) (bool, error)
+	deleteBoard func(id, userID string) (bool, error)
 
 	saveCard   func(card models.Card, ownerID string) (bool, error)
 	updateCard func(id string, card models.Card, ownerID string) (bool, error)
@@ -71,8 +72,12 @@ func (s testStore) UpdateColumn(_ context.Context, col models.Column, ownerID st
 	return s.updateColumn(col, ownerID)
 }
 
-func (s testStore) UpdateBoard(_ context.Context, board models.Board) (bool, error) {
-	return s.updateBoard(board)
+func (s testStore) UpdateBoard(_ context.Context, board models.Board, userID string) (bool, error) {
+	return s.updateBoard(board, userID)
+}
+
+func (s testStore) DeleteBoard(_ context.Context, id, userID string) (bool, error) {
+	return s.deleteBoard(id, userID)
 }
 
 // testUser is the logged-in user for handlers behind RequireAuth.
@@ -785,14 +790,14 @@ func TestBoardOwnership(t *testing.T) {
 		}
 	})
 
-	t.Run("update filters by the logged-in owner", func(t *testing.T) {
-		var updated models.Board
+	t.Run("update checks the logged-in user's role", func(t *testing.T) {
+		var updatedBy string
 		handler := BoardHandler{
 			Store: testStore{
 				getBoard: func(id, _ string) (models.Board, error) {
-					return models.Board{ID: id, Title: "Old title"}, nil // like the real store: OwnerID not loaded
+					return models.Board{ID: id, Title: "Old title"}, nil
 				},
-				updateBoard: func(board models.Board) (bool, error) { updated = board; return true, nil },
+				updateBoard: func(_ models.Board, userID string) (bool, error) { updatedBy = userID; return true, nil },
 			},
 			Validate: testValidator(),
 		}
@@ -805,9 +810,54 @@ func TestBoardOwnership(t *testing.T) {
 		if response.Code != 200 {
 			t.Fatalf("status = %d, want 200", response.Code)
 		}
-		if updated.OwnerID != testUser.ID {
-			t.Errorf("UpdateBoard owner = %q, want %q (an empty owner matches no rows)", updated.OwnerID, testUser.ID)
+		if updatedBy != testUser.ID {
+			t.Errorf("UpdateBoard user = %q, want the logged-in user %q", updatedBy, testUser.ID)
 		}
+	})
+
+	t.Run("a viewer can't update a board", func(t *testing.T) {
+		handler := BoardHandler{
+			Store: testStore{
+				getBoard: func(id, _ string) (models.Board, error) {
+					return models.Board{ID: id, Title: "Old title"}, nil // viewers can read it
+				},
+				updateBoard: func(models.Board, string) (bool, error) { return false, store.ErrForbidden },
+			},
+			Validate: testValidator(),
+		}
+		request := httptest.NewRequest("PUT", "/boards/board-id", strings.NewReader(`{"title":"New title"}`))
+		request.SetPathValue("id", "board-id")
+		response := httptest.NewRecorder()
+
+		handler.UpdateBoard(response, asUser(request))
+
+		assertError(t, response, 403, codeForbidden)
+	})
+
+	t.Run("a viewer can't delete a board", func(t *testing.T) {
+		handler := BoardHandler{
+			Store: testStore{deleteBoard: func(string, string) (bool, error) { return false, store.ErrForbidden }},
+		}
+		request := httptest.NewRequest("DELETE", "/boards/board-id", nil)
+		request.SetPathValue("id", "board-id")
+		response := httptest.NewRecorder()
+
+		handler.DeleteBoard(response, asUser(request))
+
+		assertError(t, response, 403, codeForbidden)
+	})
+
+	t.Run("a non-member gets 404 when deleting", func(t *testing.T) {
+		handler := BoardHandler{
+			Store: testStore{deleteBoard: func(string, string) (bool, error) { return false, store.ErrNotFound }},
+		}
+		request := httptest.NewRequest("DELETE", "/boards/board-id", nil)
+		request.SetPathValue("id", "board-id")
+		response := httptest.NewRecorder()
+
+		handler.DeleteBoard(response, asUser(request))
+
+		assertError(t, response, 404, codeBoardNotFound)
 	})
 
 	t.Run("a handler without RequireAuth is a server error", func(t *testing.T) {

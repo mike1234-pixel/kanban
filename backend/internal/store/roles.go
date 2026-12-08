@@ -23,6 +23,25 @@ func requireWorkspaceRole(ctx context.Context, q querier, workspaceID, userID, m
 	err := q.QueryRowContext(ctx,
 		`SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`,
 		workspaceID, userID).Scan(&role)
+	return checkRole(role, err, minRole)
+}
+
+// requireBoardRole does the same for a board: it looks up userID's role in
+// the board's workspace. No row means the board doesn't exist or userID isn't
+// a member, and the two must look the same (404).
+func requireBoardRole(ctx context.Context, q querier, boardID, userID, minRole string) error {
+	var role string
+	err := q.QueryRowContext(ctx, `
+		SELECT m.role
+		FROM boards b
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE b.id = $1 AND m.user_id = $2`,
+		boardID, userID).Scan(&role)
+	return checkRole(role, err, minRole)
+}
+
+// checkRole turns a role lookup's result into ErrNotFound, ErrForbidden or nil.
+func checkRole(role string, err error, minRole string) error {
 	if err == sql.ErrNoRows {
 		return ErrNotFound
 	}

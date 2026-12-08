@@ -52,8 +52,8 @@ type Store interface {
 	SaveBoard(ctx context.Context, board models.Board) (time.Time, error)
 	GetBoards(ctx context.Context, userID string) ([]models.Board, error)
 	GetBoardByID(ctx context.Context, id, userID string) (models.Board, error)
-	UpdateBoard(ctx context.Context, board models.Board) (bool, error)
-	DeleteBoard(ctx context.Context, id, ownerID string) (bool, error)
+	UpdateBoard(ctx context.Context, board models.Board, userID string) (bool, error)
+	DeleteBoard(ctx context.Context, id, userID string) (bool, error)
 	//#endregion
 
 	//#region User operations

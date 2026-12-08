@@ -90,9 +90,15 @@ func (s *PostgresStore) GetBoardByID(ctx context.Context, id, userID string) (mo
 //#endregion
 
 // #region Update Board
-func (s *PostgresStore) UpdateBoard(ctx context.Context, board models.Board) (bool, error) {
-	query := `UPDATE boards SET title = $1 WHERE id = $2 AND owner_id = $3`
-	res, err := s.db.ExecContext(ctx, query, board.Title, board.ID, board.OwnerID)
+// UpdateBoard and DeleteBoard need at least the editor role in the board's
+// workspace: ErrNotFound for non-members, ErrForbidden for viewers.
+func (s *PostgresStore) UpdateBoard(ctx context.Context, board models.Board, userID string) (bool, error) {
+	if err := requireBoardRole(ctx, s.db, board.ID, userID, "editor"); err != nil {
+		return false, err
+	}
+
+	query := `UPDATE boards SET title = $1 WHERE id = $2`
+	res, err := s.db.ExecContext(ctx, query, board.Title, board.ID)
 	if err != nil {
 		return false, err
 	}
@@ -101,9 +107,13 @@ func (s *PostgresStore) UpdateBoard(ctx context.Context, board models.Board) (bo
 	return rows > 0, err
 }
 
-func (s *PostgresStore) DeleteBoard(ctx context.Context, id, ownerID string) (bool, error) {
-	query := `DELETE FROM boards WHERE id = $1 AND owner_id = $2`
-	res, err := s.db.ExecContext(ctx, query, id, ownerID)
+func (s *PostgresStore) DeleteBoard(ctx context.Context, id, userID string) (bool, error) {
+	if err := requireBoardRole(ctx, s.db, id, userID, "editor"); err != nil {
+		return false, err
+	}
+
+	query := `DELETE FROM boards WHERE id = $1`
+	res, err := s.db.ExecContext(ctx, query, id)
 	if err != nil {
 		return false, err
 	}

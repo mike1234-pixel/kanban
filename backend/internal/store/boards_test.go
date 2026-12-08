@@ -73,3 +73,34 @@ func TestBoardReadsByMembership(t *testing.T) {
 		t.Fatalf("non-member: got board %q, err %v; want none", got.ID, err)
 	}
 }
+
+// TestBoardWritesByRole checks that an editor can rename and delete a board,
+// a viewer gets ErrForbidden, and a non-member gets ErrNotFound.
+func TestBoardWritesByRole(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	b := seedBoard(t, s)
+	editor := seedUser(t, s, "Ed Writes")
+	viewer := seedUser(t, s, "Bo Writes")
+	carol := seedUser(t, s, "Carol Writes")
+	addMember(t, s, b.workspaceID, editor, "editor")
+	addMember(t, s, b.workspaceID, viewer, "viewer")
+
+	rename := models.Board{ID: b.boardID, Title: "Renamed"}
+	if _, err := s.UpdateBoard(ctx, rename, viewer); !errors.Is(err, ErrForbidden) {
+		t.Errorf("viewer update: got %v, want ErrForbidden", err)
+	}
+	if _, err := s.UpdateBoard(ctx, rename, carol); !errors.Is(err, ErrNotFound) {
+		t.Errorf("non-member update: got %v, want ErrNotFound", err)
+	}
+	if ok, err := s.UpdateBoard(ctx, rename, editor); err != nil || !ok {
+		t.Errorf("editor update: got %v, %v; want true, nil", ok, err)
+	}
+
+	if _, err := s.DeleteBoard(ctx, b.boardID, viewer); !errors.Is(err, ErrForbidden) {
+		t.Errorf("viewer delete: got %v, want ErrForbidden", err)
+	}
+	if ok, err := s.DeleteBoard(ctx, b.boardID, editor); err != nil || !ok {
+		t.Errorf("editor delete: got %v, %v; want true, nil", ok, err)
+	}
+}

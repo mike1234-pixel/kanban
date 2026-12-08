@@ -464,11 +464,12 @@ type querier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func roleFor(ctx context.Context, q querier, boardID, userID string) (string, error)
+func requireBoardRole(ctx context.Context, q querier, boardID, userID, minRole string) error
 ```
 
 - `*sql.DB` and `*sql.Tx` both have `QueryRowContext`, so **both satisfy `querier`**.
-- `roleFor(ctx, s.db, …)` runs on its own. `roleFor(ctx, tx, …)` runs inside `MoveCard`'s transaction, after its `FOR UPDATE`.
+- `requireBoardRole(ctx, s.db, …)` runs on its own (`UpdateBoard`). `requireBoardRole(ctx, tx, …)` runs inside `MoveCard`'s transaction, after its `FOR UPDATE`.
+- The code is in `store/roles.go`, with `requireWorkspaceRole` beside it.
 - It's like a TypeScript parameter typed `{ queryRow(sql: string): Row }`: anything with that shape is accepted.
 - `args ...any` means "any number of extra arguments" (**variadic**). It's how `$1`, `$2`… values are passed.
 - Go convention: keep interfaces small, and define them where they're used.

@@ -914,7 +914,7 @@ Example: `testStore` and `memCardStore` stand in for `PostgresStore`, so handler
 
 ### Small interfaces: `*sql.DB` or `*sql.Tx`
 
-**65.** Why can `roleFor(ctx, q querier, …)` be given both `s.db` and `tx`?
+**65.** Why can `requireBoardRole(ctx, q querier, …)` be given both `s.db` and `tx`?
 
 - [ ] `*sql.Tx` embeds `*sql.DB`
 - [x] Both have the one method `querier` asks for

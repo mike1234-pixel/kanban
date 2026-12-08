@@ -140,14 +140,19 @@ func (h *BoardHandler) UpdateBoard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	existingBoard.Title = payload.Title
-	existingBoard.OwnerID = user.ID // GetBoardByID doesn't load it; UpdateBoard filters on it
 
-	updated, err := h.Store.UpdateBoard(r.Context(), existingBoard)
-	if err != nil {
+	updated, err := h.Store.UpdateBoard(r.Context(), existingBoard, user.ID)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !updated {
+	case !updated:
 		writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
 		return
 	}
@@ -167,11 +172,17 @@ func (h *BoardHandler) DeleteBoard(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	deleted, err := h.Store.DeleteBoard(r.Context(), id, user.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !deleted {
+	case !deleted:
 		writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
 		return
 	}
