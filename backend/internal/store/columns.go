@@ -25,17 +25,18 @@ func (s *PostgresStore) SaveColumn(ctx context.Context, col models.Column, owner
 //#endregion
 
 // #region Get Columns With Cards
-func (s *PostgresStore) GetColumnsWithCards(ctx context.Context, boardID, ownerID string) ([]models.Column, error) {
+func (s *PostgresStore) GetColumnsWithCards(ctx context.Context, boardID, userID string) ([]models.Column, error) {
 	// GetColumnsWithCards performs a two-step load to construct the full board hierarchy
 
-	// 1. Fetch the board's columns, only if the board belongs to ownerID
+	// 1. Fetch the board's columns, only if userID is a member of its workspace
 	colQuery := `
 		SELECT c.id, c.board_id, c.title, c.position
 		FROM columns c
 		JOIN boards b ON b.id = c.board_id
-		WHERE c.board_id = $1 AND b.owner_id = $2
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE c.board_id = $1 AND m.user_id = $2
 		ORDER BY c.position ASC`
-	colRows, err := s.db.QueryContext(ctx, colQuery, boardID, ownerID)
+	colRows, err := s.db.QueryContext(ctx, colQuery, boardID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (s *PostgresStore) GetColumnsWithCards(ctx context.Context, boardID, ownerI
 	}
 
 	// 2. Fetch only this board's cards (not every card in the database, #9).
-	// Step 1 already checked the board is ownerID's.
+	// Step 1 already checked userID is a member.
 	cardQuery := `
 		SELECT ca.id, ca.column_id, ca.title, ca.description, ca."order", ca.version
 		FROM cards ca

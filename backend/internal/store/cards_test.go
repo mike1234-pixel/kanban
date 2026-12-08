@@ -34,11 +34,12 @@ func testStore(t *testing.T) *PostgresStore {
 
 // board is the test data seedBoard creates: one card in "todo".
 type board struct {
-	ownerID, todo, doing, done, cardID string
+	ownerID, workspaceID, boardID, todo, doing, done, cardID string
 }
 
-// seedBoard creates a user who owns a board with three columns and one card.
-// Deleting the user at the end removes everything else through ON DELETE CASCADE.
+// seedBoard creates a user with a board in their personal workspace, with
+// three columns and one card. seedUser's cleanup deletes the workspace, which
+// removes everything else through ON DELETE CASCADE.
 func seedBoard(t *testing.T, s *PostgresStore) board {
 	t.Helper()
 	ctx := context.Background()
@@ -51,15 +52,13 @@ func seedBoard(t *testing.T, s *PostgresStore) board {
 		}
 	}
 
-	insert(&b.ownerID, `INSERT INTO users (id, name, email, password_hash)
-		VALUES (gen_random_uuid(), 'Race Test', gen_random_uuid() || '@example.com', 'x') RETURNING id`)
-	t.Cleanup(func() { s.db.Exec(`DELETE FROM users WHERE id = $1`, b.ownerID) })
+	b.ownerID = seedUser(t, s, "Race Test")
+	b.workspaceID = personalWorkspace(t, s, b.ownerID)
 
-	var boardID string
-	insert(&boardID, `INSERT INTO boards (id, title, owner_id) VALUES (gen_random_uuid(), 'Race board', $1) RETURNING id`, b.ownerID)
-	insert(&b.todo, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'todo', 0) RETURNING id`, boardID)
-	insert(&b.doing, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'doing', 1) RETURNING id`, boardID)
-	insert(&b.done, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'done', 2) RETURNING id`, boardID)
+	insert(&b.boardID, `INSERT INTO boards (id, title, owner_id, workspace_id) VALUES (gen_random_uuid(), 'Race board', $1, $2) RETURNING id`, b.ownerID, b.workspaceID)
+	insert(&b.todo, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'todo', 0) RETURNING id`, b.boardID)
+	insert(&b.doing, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'doing', 1) RETURNING id`, b.boardID)
+	insert(&b.done, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'done', 2) RETURNING id`, b.boardID)
 	insert(&b.cardID, `INSERT INTO cards (id, column_id, title, "order") VALUES (gen_random_uuid(), $1, 'c1', 0) RETURNING id`, b.todo)
 
 	return b

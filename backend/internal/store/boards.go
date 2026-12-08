@@ -28,9 +28,16 @@ func (s *PostgresStore) SaveBoard(ctx context.Context, board models.Board) (time
 //#endregion
 
 // #region Get Boards
-func (s *PostgresStore) GetBoards(ctx context.Context, ownerID string) ([]models.Board, error) {
-	query := `SELECT id, title, created_at FROM boards WHERE owner_id = $1 ORDER BY created_at DESC`
-	rows, err := s.db.QueryContext(ctx, query, ownerID)
+// GetBoards lists every board in every workspace userID is a member of,
+// whatever their role.
+func (s *PostgresStore) GetBoards(ctx context.Context, userID string) ([]models.Board, error) {
+	query := `
+		SELECT b.id, b.title, b.workspace_id, b.created_at
+		FROM boards b
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE m.user_id = $1
+		ORDER BY b.created_at DESC`
+	rows, err := s.db.QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +47,7 @@ func (s *PostgresStore) GetBoards(ctx context.Context, ownerID string) ([]models
 	for rows.Next() {
 		var b models.Board
 		b.Columns = []models.Column{}
-		if err := rows.Scan(&b.ID, &b.Title, &b.CreatedAt); err != nil {
+		if err := rows.Scan(&b.ID, &b.Title, &b.WorkspaceID, &b.CreatedAt); err != nil {
 			return nil, err
 		}
 		boards = append(boards, b)
@@ -52,12 +59,17 @@ func (s *PostgresStore) GetBoards(ctx context.Context, ownerID string) ([]models
 
 // #region Get Board By Id
 // GetBoardByID returns an empty Board both when the board doesn't exist and
-// when it belongs to someone else, so callers can't tell the two apart.
-func (s *PostgresStore) GetBoardByID(ctx context.Context, id, ownerID string) (models.Board, error) {
+// when userID isn't a member of its workspace, so callers can't tell the two
+// apart. Any role can read.
+func (s *PostgresStore) GetBoardByID(ctx context.Context, id, userID string) (models.Board, error) {
 	// 1. Fetch Board
 	var b models.Board
-	query := `SELECT id, title, created_at FROM boards WHERE id = $1 AND owner_id = $2`
-	err := s.db.QueryRowContext(ctx, query, id, ownerID).Scan(&b.ID, &b.Title, &b.CreatedAt)
+	query := `
+		SELECT b.id, b.title, b.workspace_id, b.created_at
+		FROM boards b
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE b.id = $1 AND m.user_id = $2`
+	err := s.db.QueryRowContext(ctx, query, id, userID).Scan(&b.ID, &b.Title, &b.WorkspaceID, &b.CreatedAt)
 	if err == sql.ErrNoRows {
 		return models.Board{}, nil
 	}
@@ -66,7 +78,7 @@ func (s *PostgresStore) GetBoardByID(ctx context.Context, id, ownerID string) (m
 	}
 
 	// 2. Load nested Columns with Cards
-	cols, err := s.GetColumnsWithCards(ctx, b.ID, ownerID)
+	cols, err := s.GetColumnsWithCards(ctx, b.ID, userID)
 	if err != nil {
 		return models.Board{}, err
 	}

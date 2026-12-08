@@ -18,15 +18,8 @@ func TestSaveBoardRoles(t *testing.T) {
 	bo := seedUser(t, s, "Bo Roles")
 	carol := seedUser(t, s, "Carol Roles")
 
-	var workspaceID string
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT workspace_id FROM workspace_members WHERE user_id = $1`, ada).Scan(&workspaceID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'viewer')`, workspaceID, bo); err != nil {
-		t.Fatal(err)
-	}
+	workspaceID := personalWorkspace(t, s, ada)
+	addMember(t, s, workspaceID, bo, "viewer")
 
 	// save creates a new board in Ada's workspace as userID.
 	save := func(userID string) error {
@@ -46,5 +39,37 @@ func TestSaveBoardRoles(t *testing.T) {
 	}
 	if err := save(carol); !errors.Is(err, ErrNotFound) {
 		t.Errorf("not a member: got %v, want ErrNotFound", err)
+	}
+}
+
+// TestBoardReadsByMembership checks that any member can read a board in
+// their workspace, and a non-member can't see it at all.
+func TestBoardReadsByMembership(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	b := seedBoard(t, s) // Race Test's board, with three columns
+	bo := seedUser(t, s, "Bo Reads")
+	carol := seedUser(t, s, "Carol Reads")
+	addMember(t, s, b.workspaceID, bo, "viewer")
+
+	board, err := s.GetBoardByID(ctx, b.boardID, bo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if board.ID == "" || len(board.Columns) != 3 {
+		t.Fatalf("viewer: got board %q with %d columns, want the board with 3", board.ID, len(board.Columns))
+	}
+
+	boards, err := s.GetBoards(ctx, carol)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, other := range boards {
+		if other.ID == board.ID {
+			t.Fatal("non-member: GetBoards includes the board")
+		}
+	}
+	if got, err := s.GetBoardByID(ctx, board.ID, carol); err != nil || got.ID != "" {
+		t.Fatalf("non-member: got board %q, err %v; want none", got.ID, err)
 	}
 }

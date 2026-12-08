@@ -42,7 +42,7 @@ type Store interface {
 
 	//#region Column Operations
 	SaveColumn(ctx context.Context, col models.Column, ownerID string) (bool, error)
-	GetColumnsWithCards(ctx context.Context, boardID, ownerID string) ([]models.Column, error)
+	GetColumnsWithCards(ctx context.Context, boardID, userID string) ([]models.Column, error)
 	GetColumnByID(ctx context.Context, id, ownerID string) (models.Column, error)
 	UpdateColumn(ctx context.Context, col models.Column, ownerID string) (bool, error)
 	DeleteColumn(ctx context.Context, id, ownerID string) (bool, error)
@@ -50,8 +50,8 @@ type Store interface {
 
 	//#region Board operations
 	SaveBoard(ctx context.Context, board models.Board) (time.Time, error)
-	GetBoards(ctx context.Context, ownerID string) ([]models.Board, error)
-	GetBoardByID(ctx context.Context, id, ownerID string) (models.Board, error)
+	GetBoards(ctx context.Context, userID string) ([]models.Board, error)
+	GetBoardByID(ctx context.Context, id, userID string) (models.Board, error)
 	UpdateBoard(ctx context.Context, board models.Board) (bool, error)
 	DeleteBoard(ctx context.Context, id, ownerID string) (bool, error)
 	//#endregion

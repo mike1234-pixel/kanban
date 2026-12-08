@@ -29,6 +29,26 @@ func seedUser(t *testing.T, s *PostgresStore, name string) string {
 	return id
 }
 
+// personalWorkspace returns the id of the workspace SaveUser created for userID.
+func personalWorkspace(t *testing.T, s *PostgresStore, userID string) string {
+	t.Helper()
+	var id string
+	if err := s.db.QueryRowContext(context.Background(),
+		`SELECT workspace_id FROM workspace_members WHERE user_id = $1 AND role = 'owner'`, userID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// addMember puts userID into workspaceID with role.
+func addMember(t *testing.T, s *PostgresStore, workspaceID, userID, role string) {
+	t.Helper()
+	if _, err := s.db.ExecContext(context.Background(),
+		`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)`, workspaceID, userID, role); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestSaveUserCreatesPersonalWorkspace checks that SaveUser writes all three
 // rows: the user, a workspace named after them, and their owner membership.
 func TestSaveUserCreatesPersonalWorkspace(t *testing.T) {
