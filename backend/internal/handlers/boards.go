@@ -35,9 +35,7 @@ func (h *BoardHandler) CreateBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	board.OwnerID = user.ID
-
-	createdAt, err := h.Store.SaveBoard(r.Context(), board)
+	createdAt, err := h.Store.SaveBoard(r.Context(), board, user.ID)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, codeWorkspaceNotFound, "Workspace not found")

@@ -49,7 +49,7 @@ type Store interface {
 	//#endregion
 
 	//#region Board operations
-	SaveBoard(ctx context.Context, board models.Board) (time.Time, error)
+	SaveBoard(ctx context.Context, board models.Board, userID string) (time.Time, error)
 	GetBoards(ctx context.Context, userID string) ([]models.Board, error)
 	GetBoardByID(ctx context.Context, id, userID string) (models.Board, error)
 	UpdateBoard(ctx context.Context, board models.Board, userID string) (bool, error)

@@ -55,7 +55,7 @@ func seedBoard(t *testing.T, s *PostgresStore) board {
 	b.ownerID = seedUser(t, s, "Race Test")
 	b.workspaceID = personalWorkspace(t, s, b.ownerID)
 
-	insert(&b.boardID, `INSERT INTO boards (id, title, owner_id, workspace_id) VALUES (gen_random_uuid(), 'Race board', $1, $2) RETURNING id`, b.ownerID, b.workspaceID)
+	insert(&b.boardID, `INSERT INTO boards (id, title, workspace_id) VALUES (gen_random_uuid(), 'Race board', $1) RETURNING id`, b.workspaceID)
 	insert(&b.todo, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'todo', 0) RETURNING id`, b.boardID)
 	insert(&b.doing, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'doing', 1) RETURNING id`, b.boardID)
 	insert(&b.done, `INSERT INTO columns (id, board_id, title, position) VALUES (gen_random_uuid(), $1, 'done', 2) RETURNING id`, b.boardID)

@@ -23,7 +23,7 @@ import (
 // immediately with a nil-interface panic.
 type testStore struct {
 	store.Store
-	saveBoard  func(models.Board) error
+	saveBoard  func(board models.Board, userID string) error
 	getBoard   func(id, ownerID string) (models.Board, error)
 	getColumns func(boardID, ownerID string) ([]models.Column, error)
 	moveCard   func(id, columnID, ownerID string) (bool, error)
@@ -116,8 +116,8 @@ func (s testStore) UpdateUser(_ context.Context, user models.User) (bool, error)
 	return s.updateUser(user)
 }
 
-func (s testStore) SaveBoard(_ context.Context, board models.Board) (time.Time, error) {
-	return testCreatedAt, s.saveBoard(board)
+func (s testStore) SaveBoard(_ context.Context, board models.Board, userID string) (time.Time, error) {
+	return testCreatedAt, s.saveBoard(board, userID)
 }
 
 // testCreatedAt stands in for the timestamp the database assigns on insert.
@@ -143,7 +143,7 @@ func TestCreateBoard(t *testing.T) {
 	t.Run("creates a valid board", func(t *testing.T) {
 		called := false
 		handler := BoardHandler{
-			Store: testStore{saveBoard: func(board models.Board) error {
+			Store: testStore{saveBoard: func(board models.Board, _ string) error {
 				called = true
 				if board.Title != "Sprint planning" {
 					t.Fatalf("saved title = %q, want Sprint planning", board.Title)
@@ -185,7 +185,7 @@ func TestCreateBoard(t *testing.T) {
 	t.Run("rejects invalid board fields", func(t *testing.T) {
 		called := false
 		handler := BoardHandler{
-			Store:    testStore{saveBoard: func(models.Board) error { called = true; return nil }},
+			Store:    testStore{saveBoard: func(models.Board, string) error { called = true; return nil }},
 			Validate: testValidator(),
 		}
 		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"not-a-uuid","title":"x"}`))
@@ -201,7 +201,7 @@ func TestCreateBoard(t *testing.T) {
 
 	t.Run("returns conflict when the board ID already exists", func(t *testing.T) {
 		handler := BoardHandler{
-			Store:    testStore{saveBoard: func(models.Board) error { return store.ErrBoardExists }},
+			Store:    testStore{saveBoard: func(models.Board, string) error { return store.ErrBoardExists }},
 			Validate: testValidator(),
 		}
 		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
@@ -214,7 +214,7 @@ func TestCreateBoard(t *testing.T) {
 
 	t.Run("returns 404 when the caller isn't a member of the workspace", func(t *testing.T) {
 		handler := BoardHandler{
-			Store:    testStore{saveBoard: func(models.Board) error { return store.ErrNotFound }},
+			Store:    testStore{saveBoard: func(models.Board, string) error { return store.ErrNotFound }},
 			Validate: testValidator(),
 		}
 		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
@@ -227,7 +227,7 @@ func TestCreateBoard(t *testing.T) {
 
 	t.Run("returns 403 when the caller's role is too low", func(t *testing.T) {
 		handler := BoardHandler{
-			Store:    testStore{saveBoard: func(models.Board) error { return store.ErrForbidden }},
+			Store:    testStore{saveBoard: func(models.Board, string) error { return store.ErrForbidden }},
 			Validate: testValidator(),
 		}
 		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
@@ -240,7 +240,7 @@ func TestCreateBoard(t *testing.T) {
 
 	t.Run("returns an internal error when persistence fails", func(t *testing.T) {
 		handler := BoardHandler{
-			Store:    testStore{saveBoard: func(models.Board) error { return errors.New("database unavailable") }},
+			Store:    testStore{saveBoard: func(models.Board, string) error { return errors.New("database unavailable") }},
 			Validate: testValidator(),
 		}
 		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
@@ -790,10 +790,10 @@ func TestLogout(t *testing.T) {
 func TestBoardOwnership(t *testing.T) {
 	const otherUserID = "9a1b2c3d-0000-4000-8000-000000000002"
 
-	t.Run("create sets the owner from the session, not the body", func(t *testing.T) {
-		var saved models.Board
+	t.Run("create uses the user from the session, not the body", func(t *testing.T) {
+		var savedBy string
 		handler := BoardHandler{
-			Store:    testStore{saveBoard: func(board models.Board) error { saved = board; return nil }},
+			Store:    testStore{saveBoard: func(_ models.Board, userID string) error { savedBy = userID; return nil }},
 			Validate: testValidator(),
 		}
 		body := `{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Hack","owner_id":"` + otherUserID + `"}`
@@ -805,8 +805,8 @@ func TestBoardOwnership(t *testing.T) {
 		if response.Code != 201 {
 			t.Fatalf("status = %d, want 201", response.Code)
 		}
-		if saved.OwnerID != testUser.ID {
-			t.Errorf("owner = %q, want the logged-in user %q", saved.OwnerID, testUser.ID)
+		if savedBy != testUser.ID {
+			t.Errorf("saved by %q, want the logged-in user %q", savedBy, testUser.ID)
 		}
 		if strings.Contains(response.Body.String(), "owner_id") {
 			t.Errorf("response includes owner_id: %s", response.Body.String())

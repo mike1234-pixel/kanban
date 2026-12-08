@@ -5,16 +5,14 @@
 package queries
 
 import (
-	"database/sql"
 	"time"
 )
 
 type Board struct {
 	ID          string
 	Title       string
-	OwnerID     string
 	CreatedAt   time.Time
-	WorkspaceID sql.NullString
+	WorkspaceID string
 }
 
 type Card struct {

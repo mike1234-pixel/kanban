@@ -27,7 +27,7 @@ func TestSaveBoardRoles(t *testing.T) {
 		if err := s.db.QueryRowContext(ctx, `SELECT gen_random_uuid()`).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		_, err := s.SaveBoard(ctx, models.Board{ID: id, Title: "Roles board", WorkspaceID: workspaceID, OwnerID: userID})
+		_, err := s.SaveBoard(ctx, models.Board{ID: id, Title: "Roles board", WorkspaceID: workspaceID}, userID)
 		return err
 	}
 
