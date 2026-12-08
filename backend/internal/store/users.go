@@ -126,14 +126,70 @@ func (s *PostgresStore) UpdateUser(ctx context.Context, user models.User) (bool,
 //#endregion
 
 // #region Delete User
+// DeleteUser deletes the user and tidies up the workspaces they own, in one
+// transaction. A workspace where they're the only member is deleted (its
+// boards go with it, ON DELETE CASCADE). A workspace where they're the only
+// owner but others remain returns ErrLastOwner: someone must be made owner
+// first, or it would be left with no owner.
 func (s *PostgresStore) DeleteUser(ctx context.Context, id string) (bool, error) {
-	query := `DELETE FROM users WHERE id = $1`
-	res, err := s.db.ExecContext(ctx, query, id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
 	}
-	rows, err := res.RowsAffected()
-	return rows > 0, err
+	defer tx.Rollback()
+
+	// Collect the ids first: tx can't run another query while rows is open.
+	rows, err := tx.QueryContext(ctx,
+		`SELECT workspace_id FROM workspace_members WHERE user_id = $1 AND role = 'owner'`, id)
+	if err != nil {
+		return false, err
+	}
+	var owned []string
+	for rows.Next() {
+		var workspaceID string
+		if err := rows.Scan(&workspaceID); err != nil {
+			rows.Close()
+			return false, err
+		}
+		owned = append(owned, workspaceID)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+
+	for _, workspaceID := range owned {
+		var members, owners int
+		err := tx.QueryRowContext(ctx,
+			`SELECT count(*) FROM workspace_members WHERE workspace_id = $1`, workspaceID).Scan(&members)
+		if err != nil {
+			return false, err
+		}
+		err = tx.QueryRowContext(ctx,
+			`SELECT count(*) FROM workspace_members WHERE workspace_id = $1 AND role = 'owner'`, workspaceID).Scan(&owners)
+		if err != nil {
+			return false, err
+		}
+
+		switch {
+		case members == 1: // only them: nobody else needs it
+			if _, err := tx.ExecContext(ctx, `DELETE FROM workspaces WHERE id = $1`, workspaceID); err != nil {
+				return false, err
+			}
+		case owners == 1: // others remain, but they're the only owner
+			return false, ErrLastOwner
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	deleted, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return deleted > 0, tx.Commit()
 }
 
 //#endregion

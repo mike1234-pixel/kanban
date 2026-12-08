@@ -10,8 +10,9 @@ import (
 )
 
 // seedUser signs up a user through SaveUser, so they also get a personal
-// workspace, and returns their id. Deleting the user removes the membership
-// (ON DELETE CASCADE) but not the workspace, so the cleanup deletes that first.
+// workspace, and returns their id. The cleanup deletes the workspaces they
+// own before the user; DeleteUser itself would refuse while a test's other
+// members are still in them.
 func seedUser(t *testing.T, s *PostgresStore, name string) string {
 	t.Helper()
 	ctx := context.Background()
@@ -193,5 +194,32 @@ func TestLastOwnerConcurrent(t *testing.T) {
 		if _, err := s.db.ExecContext(ctx, `UPDATE workspace_members SET role = 'owner' WHERE workspace_id = $1`, workspaceID); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestDeleteUserWorkspaces checks that deleting a user deletes the
+// workspace only they were in, along with its boards, and refuses while
+// they're the only owner of a workspace that others are in.
+func TestDeleteUserWorkspaces(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	b := seedBoard(t, s) // Race Test, alone in their workspace, with a board
+	ada := seedUser(t, s, "Ada Delete")
+	bo := seedUser(t, s, "Bo Delete")
+	addMember(t, s, personalWorkspace(t, s, ada), bo, "editor")
+
+	if _, err := s.DeleteUser(ctx, ada); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("only owner with an editor: got %v, want ErrLastOwner", err)
+	}
+
+	if ok, err := s.DeleteUser(ctx, b.ownerID); err != nil || !ok {
+		t.Fatalf("alone in workspace: got %v, %v; want true, nil", ok, err)
+	}
+	var left int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM boards WHERE id = $1`, b.boardID).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Error("their workspace's board is still there")
 	}
 }

@@ -158,6 +158,10 @@ func (h *UserHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	deleted, err := h.Store.DeleteUser(r.Context(), id)
+	if errors.Is(err, store.ErrLastOwner) {
+		writeError(w, http.StatusConflict, codeLastOwner, "Make another member an owner of their workspaces first")
+		return
+	}
 	if err != nil {
 		writeInternalError(w, r, err)
 		return
