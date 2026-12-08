@@ -918,6 +918,18 @@ func TestColumnOwnership(t *testing.T) {
 		}
 	})
 
+	t.Run("a viewer can't create a column", func(t *testing.T) {
+		handler := ColumnHandler{
+			Store:    testStore{saveColumn: func(models.Column, string) (bool, error) { return false, store.ErrForbidden }},
+			Validate: testValidator(),
+		}
+		response := httptest.NewRecorder()
+
+		handler.CreateColumn(response, asUser(httptest.NewRequest("POST", "/columns", strings.NewReader(columnJSON))))
+
+		assertError(t, response, 403, codeForbidden)
+	})
+
 	t.Run("update that changes no rows is 404, not 200", func(t *testing.T) {
 		handler := ColumnHandler{
 			Store: testStore{

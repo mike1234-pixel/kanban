@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"kanban/internal/models"
@@ -34,11 +35,17 @@ func (h *ColumnHandler) CreateColumn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	saved, err := h.Store.SaveColumn(r.Context(), col, user.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !saved {
+	case !saved:
 		writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
 		return
 	}
@@ -148,12 +155,17 @@ func (h *ColumnHandler) UpdateColumn(w http.ResponseWriter, r *http.Request) {
 
 	// 4. Save back to database
 	updated, err := h.Store.UpdateColumn(r.Context(), existingCol, user.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !updated {
-		// Deleted (or moved out of reach) since step 1
+	case !updated: // deleted since step 1
 		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
 		return
 	}
@@ -179,12 +191,17 @@ func (h *ColumnHandler) DeleteColumn(w http.ResponseWriter, r *http.Request) {
 	}
 
 	deleted, err := h.Store.DeleteColumn(r.Context(), id, user.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-
-	if !deleted {
+	case !deleted:
 		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
 		return
 	}

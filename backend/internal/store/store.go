@@ -41,11 +41,11 @@ type Store interface {
 	//#endregion
 
 	//#region Column Operations
-	SaveColumn(ctx context.Context, col models.Column, ownerID string) (bool, error)
+	SaveColumn(ctx context.Context, col models.Column, userID string) (bool, error)
 	GetColumnsWithCards(ctx context.Context, boardID, userID string) ([]models.Column, error)
-	GetColumnByID(ctx context.Context, id, ownerID string) (models.Column, error)
-	UpdateColumn(ctx context.Context, col models.Column, ownerID string) (bool, error)
-	DeleteColumn(ctx context.Context, id, ownerID string) (bool, error)
+	GetColumnByID(ctx context.Context, id, userID string) (models.Column, error)
+	UpdateColumn(ctx context.Context, col models.Column, userID string) (bool, error)
+	DeleteColumn(ctx context.Context, id, userID string) (bool, error)
 	//#endregion
 
 	//#region Board operations

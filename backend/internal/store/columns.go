@@ -7,14 +7,16 @@ import (
 )
 
 // #region Save Column
-// SaveColumn inserts the column only if its board belongs to ownerID. It
-// returns false (nothing inserted) if the board is missing or someone else's.
-func (s *PostgresStore) SaveColumn(ctx context.Context, col models.Column, ownerID string) (bool, error) {
-	query := `
-		INSERT INTO columns (id, board_id, title, position)
-		SELECT $1, $2, $3, $4
-		WHERE EXISTS (SELECT 1 FROM boards WHERE id = $2 AND owner_id = $5)`
-	res, err := s.db.ExecContext(ctx, query, col.ID, col.BoardID, col.Title, col.Position, ownerID)
+// SaveColumn needs at least the editor role in the board's workspace:
+// ErrNotFound if the board is missing or userID isn't a member, ErrForbidden
+// for a viewer.
+func (s *PostgresStore) SaveColumn(ctx context.Context, col models.Column, userID string) (bool, error) {
+	if err := requireBoardRole(ctx, s.db, col.BoardID, userID, "editor"); err != nil {
+		return false, err
+	}
+
+	query := `INSERT INTO columns (id, board_id, title, position) VALUES ($1, $2, $3, $4)`
+	res, err := s.db.ExecContext(ctx, query, col.ID, col.BoardID, col.Title, col.Position)
 	if err != nil {
 		return false, err
 	}
@@ -92,14 +94,17 @@ func (s *PostgresStore) GetColumnsWithCards(ctx context.Context, boardID, userID
 //#endregion
 
 // #region Get Column By Id
-func (s *PostgresStore) GetColumnByID(ctx context.Context, id, ownerID string) (models.Column, error) {
+// GetColumnByID returns an empty Column if it doesn't exist or userID isn't a
+// member of its board's workspace. Any role can read.
+func (s *PostgresStore) GetColumnByID(ctx context.Context, id, userID string) (models.Column, error) {
 	query := `
 		SELECT c.id, c.board_id, c.title, c.position, c.created_at
 		FROM columns c
 		JOIN boards b ON b.id = c.board_id
-		WHERE c.id = $1 AND b.owner_id = $2`
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE c.id = $1 AND m.user_id = $2`
 	var c models.Column
-	err := s.db.QueryRowContext(ctx, query, id, ownerID).Scan(&c.ID, &c.BoardID, &c.Title, &c.Position, &c.CreatedAt)
+	err := s.db.QueryRowContext(ctx, query, id, userID).Scan(&c.ID, &c.BoardID, &c.Title, &c.Position, &c.CreatedAt)
 	if err == sql.ErrNoRows {
 		return models.Column{}, nil
 	}
@@ -112,13 +117,14 @@ func (s *PostgresStore) GetColumnByID(ctx context.Context, id, ownerID string) (
 //#endregion
 
 // #region Update Column
-func (s *PostgresStore) UpdateColumn(ctx context.Context, col models.Column, ownerID string) (bool, error) {
-	query := `
-		UPDATE columns c
-		SET title = $1, position = $2
-		FROM boards b
-		WHERE c.id = $3 AND b.id = c.board_id AND b.owner_id = $4`
-	res, err := s.db.ExecContext(ctx, query, col.Title, col.Position, col.ID, ownerID)
+// UpdateColumn and DeleteColumn need at least the editor role.
+func (s *PostgresStore) UpdateColumn(ctx context.Context, col models.Column, userID string) (bool, error) {
+	if err := requireColumnRole(ctx, s.db, col.ID, userID, "editor"); err != nil {
+		return false, err
+	}
+
+	query := `UPDATE columns SET title = $1, position = $2 WHERE id = $3`
+	res, err := s.db.ExecContext(ctx, query, col.Title, col.Position, col.ID)
 	if err != nil {
 		return false, err
 	}
@@ -130,12 +136,13 @@ func (s *PostgresStore) UpdateColumn(ctx context.Context, col models.Column, own
 //#endregion
 
 // #region Delete Column
-func (s *PostgresStore) DeleteColumn(ctx context.Context, id, ownerID string) (bool, error) {
-	query := `
-		DELETE FROM columns c
-		USING boards b
-		WHERE c.id = $1 AND b.id = c.board_id AND b.owner_id = $2`
-	res, err := s.db.ExecContext(ctx, query, id, ownerID)
+func (s *PostgresStore) DeleteColumn(ctx context.Context, id, userID string) (bool, error) {
+	if err := requireColumnRole(ctx, s.db, id, userID, "editor"); err != nil {
+		return false, err
+	}
+
+	query := `DELETE FROM columns WHERE id = $1`
+	res, err := s.db.ExecContext(ctx, query, id)
 	if err != nil {
 		return false, err
 	}
