@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"kanban/internal/models"
@@ -140,5 +141,57 @@ func TestUpdateAndRemoveMember(t *testing.T) {
 	}
 	if _, err := s.GetMembers(ctx, workspaceID, bo); !errors.Is(err, ErrNotFound) {
 		t.Errorf("removed member lists members: got %v, want ErrNotFound", err)
+	}
+}
+
+// TestLastOwner checks that the only owner can't be demoted or removed.
+func TestLastOwner(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	ada := seedUser(t, s, "Ada Last")
+	workspaceID := personalWorkspace(t, s, ada)
+
+	if err := s.UpdateMemberRole(ctx, workspaceID, ada, "editor", ada); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("demote the only owner: got %v, want ErrLastOwner", err)
+	}
+	if err := s.RemoveMember(ctx, workspaceID, ada, ada); !errors.Is(err, ErrLastOwner) {
+		t.Errorf("remove the only owner: got %v, want ErrLastOwner", err)
+	}
+}
+
+// TestLastOwnerConcurrent has two owners demote each other at the same moment,
+// many times. Without the FOR UPDATE lock, both could see "two owners" and
+// both succeed, leaving none. With it, exactly one succeeds every time.
+func TestLastOwnerConcurrent(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	ada := seedUser(t, s, "Ada Race")
+	bo := seedUser(t, s, "Bo Race")
+	workspaceID := personalWorkspace(t, s, ada)
+	addMember(t, s, workspaceID, bo, "owner")
+
+	for i := 0; i < 20; i++ {
+		var wg sync.WaitGroup
+		errs := make(chan error, 2)
+		wg.Add(2)
+		go func() { defer wg.Done(); errs <- s.UpdateMemberRole(ctx, workspaceID, bo, "editor", ada) }()
+		go func() { defer wg.Done(); errs <- s.UpdateMemberRole(ctx, workspaceID, ada, "editor", bo) }()
+		wg.Wait()
+		close(errs)
+
+		succeeded := 0
+		for err := range errs {
+			if err == nil {
+				succeeded++
+			}
+		}
+		if succeeded != 1 {
+			t.Fatalf("round %d: %d demotions succeeded, want exactly 1", i, succeeded)
+		}
+
+		// Make both owners again for the next round.
+		if _, err := s.db.ExecContext(ctx, `UPDATE workspace_members SET role = 'owner' WHERE workspace_id = $1`, workspaceID); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

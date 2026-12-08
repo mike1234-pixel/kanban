@@ -112,6 +112,8 @@ func writeMemberError(w http.ResponseWriter, r *http.Request, err error) bool {
 		writeError(w, http.StatusForbidden, codeForbidden, "Only owners can change members")
 	case errors.Is(err, store.ErrMemberNotFound):
 		writeError(w, http.StatusNotFound, codeMemberNotFound, "That user isn't a member")
+	case errors.Is(err, store.ErrLastOwner):
+		writeError(w, http.StatusConflict, codeLastOwner, "A workspace needs at least one owner")
 	default:
 		writeInternalError(w, r, err)
 	}

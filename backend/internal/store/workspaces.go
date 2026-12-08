@@ -104,32 +104,95 @@ func (s *PostgresStore) AddMember(ctx context.Context, workspaceID, email, role,
 
 // #region Update Member Role
 // UpdateMemberRole changes memberID's role in workspaceID. Owners only
-// (ErrNotFound / ErrForbidden), and ErrMemberNotFound if memberID isn't in it.
+// (ErrNotFound / ErrForbidden), ErrMemberNotFound if memberID isn't in it,
+// and ErrLastOwner if it would demote the only owner.
 func (s *PostgresStore) UpdateMemberRole(ctx context.Context, workspaceID, memberID, role, userID string) error {
-	if err := requireWorkspaceRole(ctx, s.db, workspaceID, userID, "owner"); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return err
 	}
+	defer tx.Rollback()
 
-	res, err := s.db.ExecContext(ctx,
+	if err := requireWorkspaceRole(ctx, tx, workspaceID, userID, "owner"); err != nil {
+		return err
+	}
+	owners, targetIsOwner, err := lockOwners(ctx, tx, workspaceID, memberID)
+	if err != nil {
+		return err
+	}
+	if targetIsOwner && owners == 1 && role != "owner" {
+		return ErrLastOwner
+	}
+
+	res, err := tx.ExecContext(ctx,
 		`UPDATE workspace_members SET role = $1 WHERE workspace_id = $2 AND user_id = $3`,
 		role, workspaceID, memberID)
-	return memberRowsAffected(res, err)
+	if err := memberRowsAffected(res, err); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 //#endregion
 
 // #region Remove Member
-// RemoveMember takes memberID out of workspaceID. Owners only. The boards
-// stay (they belong to the workspace); memberID now gets 404s for them.
+// RemoveMember takes memberID out of workspaceID. Owners only, and
+// ErrLastOwner if memberID is the only owner. The boards stay (they belong
+// to the workspace); memberID now gets 404s for them.
 func (s *PostgresStore) RemoveMember(ctx context.Context, workspaceID, memberID, userID string) error {
-	if err := requireWorkspaceRole(ctx, s.db, workspaceID, userID, "owner"); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return err
 	}
+	defer tx.Rollback()
 
-	res, err := s.db.ExecContext(ctx,
+	if err := requireWorkspaceRole(ctx, tx, workspaceID, userID, "owner"); err != nil {
+		return err
+	}
+	owners, targetIsOwner, err := lockOwners(ctx, tx, workspaceID, memberID)
+	if err != nil {
+		return err
+	}
+	if targetIsOwner && owners == 1 {
+		return ErrLastOwner
+	}
+
+	res, err := tx.ExecContext(ctx,
 		`DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`,
 		workspaceID, memberID)
-	return memberRowsAffected(res, err)
+	if err := memberRowsAffected(res, err); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// lockOwners locks workspaceID's owner rows until the transaction ends and
+// counts them, noting whether memberID is one. Two owners demoting each other
+// at once: the second waits here, then sees one owner left, and gets
+// ErrLastOwner instead of leaving the workspace with none (step 5's race).
+// FOR UPDATE can't be used with count(*), so the rows are counted in Go.
+func lockOwners(ctx context.Context, tx *sql.Tx, workspaceID, memberID string) (int, bool, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT user_id FROM workspace_members
+		WHERE workspace_id = $1 AND role = 'owner'
+		FOR UPDATE`, workspaceID)
+	if err != nil {
+		return 0, false, err
+	}
+	defer rows.Close()
+
+	owners, targetIsOwner := 0, false
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return 0, false, err
+		}
+		owners++
+		if id == memberID {
+			targetIsOwner = true
+		}
+	}
+	return owners, targetIsOwner, rows.Err()
 }
 
 // memberRowsAffected turns "no row changed" into ErrMemberNotFound.

@@ -36,6 +36,9 @@ var ErrMemberExists = errors.New("already a member")
 // a member of the workspace.
 var ErrMemberNotFound = errors.New("member not found")
 
+// ErrLastOwner is returned when a change would leave a workspace with no owner.
+var ErrLastOwner = errors.New("workspace needs an owner")
+
 // ErrVersionConflict is returned when a card is updated with a version that
 // isn't its current one: someone else changed it since it was read.
 var ErrVersionConflict = errors.New("card version conflict")

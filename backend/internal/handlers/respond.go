@@ -21,6 +21,7 @@ const (
 	codeWorkspaceNotFound = "WORKSPACE_NOT_FOUND"
 	codeMemberExists      = "MEMBER_ALREADY_EXISTS"
 	codeMemberNotFound    = "MEMBER_NOT_FOUND"
+	codeLastOwner         = "LAST_OWNER"
 
 	codeColumnNotFound   = "COLUMN_NOT_FOUND"
 	codeColumnIDRequired = "COLUMN_ID_REQUIRED"
