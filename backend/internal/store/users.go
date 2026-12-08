@@ -8,14 +8,47 @@ import (
 )
 
 // #region Save User
+// SaveUser writes three rows in one transaction: the user, their personal
+// workspace, and their owner membership of it. If any insert fails, none
+// are kept, so a user never exists without a workspace.
 func (s *PostgresStore) SaveUser(ctx context.Context, user models.User) (time.Time, error) {
-	query := `INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING created_at`
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer tx.Rollback()
+
 	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, query, user.ID, user.Name, user.Email, user.PasswordHash).Scan(&createdAt)
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO users (id, name, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING created_at`,
+		user.ID, user.Name, user.Email, user.PasswordHash).Scan(&createdAt)
 	if isUniqueViolation(err) {
 		return time.Time{}, ErrEmailTaken
 	}
-	return createdAt, err
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	// Postgres picks the workspace's id; RETURNING hands it back for the membership.
+	var workspaceID string
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO workspaces (id, name) VALUES (gen_random_uuid(), $1) RETURNING id`,
+		user.Name+"'s workspace").Scan(&workspaceID)
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')`,
+		workspaceID, user.ID)
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return time.Time{}, err
+	}
+	return createdAt, nil
 }
 
 //#endregion

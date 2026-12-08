@@ -164,6 +164,8 @@ Working on: step 7 (collaboration). Its `LEARNING.md` entries and quiz questions
     - **Known gap:** cards can't be moved on touch screens (HTML5 drag and drop doesn't work there).
 
 - Step 7 changes the schema (`workspaces`, `workspace_members`, moving `boards.owner_id` to `workspace_id`), so every change is a new numbered migration, never an edit to `00001` or `00002`.
+  - Done: `00003` (expand: `workspaces`, `workspace_members`, nullable `boards.workspace_id`), `00004` (backfill personal workspaces), `SaveUser` creates a personal workspace in one transaction.
+  - Known gap, fix within step 7: deleting a user removes their membership but leaves their workspace (and, after the contract step, its boards) behind with no members. Decide what happens (e.g. delete workspaces the user was the only member of) when doing the members work.
 
 - Done (step 6): concepts in `LEARNING.md`, quiz questions 99–118 (plus 110a, 110b, 114a).
   - Done: goose migrations. `00001_initial_schema.sql` (all tables, `IF NOT EXISTS`) runs on startup from `NewPostgresStore` via `//go:embed`; the README's hand-run SQL is gone.
