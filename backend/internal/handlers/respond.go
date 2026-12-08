@@ -20,6 +20,7 @@ const (
 
 	codeWorkspaceNotFound = "WORKSPACE_NOT_FOUND"
 	codeMemberExists      = "MEMBER_ALREADY_EXISTS"
+	codeMemberNotFound    = "MEMBER_NOT_FOUND"
 
 	codeColumnNotFound   = "COLUMN_NOT_FOUND"
 	codeColumnIDRequired = "COLUMN_ID_REQUIRED"

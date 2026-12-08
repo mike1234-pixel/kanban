@@ -113,3 +113,32 @@ func TestAddMember(t *testing.T) {
 		t.Errorf("unknown email: got %v, want ErrUserNotFound", err)
 	}
 }
+
+// TestUpdateAndRemoveMember checks that an owner can change a role and
+// remove a member, an editor can't, and a non-member target is
+// ErrMemberNotFound.
+func TestUpdateAndRemoveMember(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	ada := seedUser(t, s, "Ada Manage")
+	bo := seedUser(t, s, "Bo Manage")
+	carol := seedUser(t, s, "Carol Manage")
+	workspaceID := personalWorkspace(t, s, ada)
+	addMember(t, s, workspaceID, bo, "editor")
+
+	if err := s.UpdateMemberRole(ctx, workspaceID, ada, "viewer", bo); !errors.Is(err, ErrForbidden) {
+		t.Errorf("editor changes a role: got %v, want ErrForbidden", err)
+	}
+	if err := s.UpdateMemberRole(ctx, workspaceID, carol, "viewer", ada); !errors.Is(err, ErrMemberNotFound) {
+		t.Errorf("change a non-member: got %v, want ErrMemberNotFound", err)
+	}
+	if err := s.UpdateMemberRole(ctx, workspaceID, bo, "viewer", ada); err != nil {
+		t.Errorf("owner changes a role: %v", err)
+	}
+	if err := s.RemoveMember(ctx, workspaceID, bo, ada); err != nil {
+		t.Errorf("owner removes a member: %v", err)
+	}
+	if _, err := s.GetMembers(ctx, workspaceID, bo); !errors.Is(err, ErrNotFound) {
+		t.Errorf("removed member lists members: got %v, want ErrNotFound", err)
+	}
+}

@@ -101,3 +101,50 @@ func (s *PostgresStore) AddMember(ctx context.Context, workspaceID, email, role,
 }
 
 //#endregion
+
+// #region Update Member Role
+// UpdateMemberRole changes memberID's role in workspaceID. Owners only
+// (ErrNotFound / ErrForbidden), and ErrMemberNotFound if memberID isn't in it.
+func (s *PostgresStore) UpdateMemberRole(ctx context.Context, workspaceID, memberID, role, userID string) error {
+	if err := requireWorkspaceRole(ctx, s.db, workspaceID, userID, "owner"); err != nil {
+		return err
+	}
+
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE workspace_members SET role = $1 WHERE workspace_id = $2 AND user_id = $3`,
+		role, workspaceID, memberID)
+	return memberRowsAffected(res, err)
+}
+
+//#endregion
+
+// #region Remove Member
+// RemoveMember takes memberID out of workspaceID. Owners only. The boards
+// stay (they belong to the workspace); memberID now gets 404s for them.
+func (s *PostgresStore) RemoveMember(ctx context.Context, workspaceID, memberID, userID string) error {
+	if err := requireWorkspaceRole(ctx, s.db, workspaceID, userID, "owner"); err != nil {
+		return err
+	}
+
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2`,
+		workspaceID, memberID)
+	return memberRowsAffected(res, err)
+}
+
+// memberRowsAffected turns "no row changed" into ErrMemberNotFound.
+func memberRowsAffected(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return ErrMemberNotFound
+	}
+	return nil
+}
+
+//#endregion

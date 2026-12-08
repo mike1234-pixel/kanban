@@ -71,6 +71,8 @@ func main() {
 	mux.Handle("GET /workspaces", protected(workspaceHandler.ListWorkspaces))
 	mux.Handle("GET /workspaces/{id}/members", protected(workspaceHandler.ListMembers))
 	mux.Handle("POST /workspaces/{id}/members", protected(workspaceHandler.AddMember))
+	mux.Handle("PUT /workspaces/{id}/members/{userID}", protected(workspaceHandler.UpdateMemberRole))
+	mux.Handle("DELETE /workspaces/{id}/members/{userID}", protected(workspaceHandler.RemoveMember))
 
 	userHandler := &handlers.UserHandler{Store: dbStore, Validate: validate}
 

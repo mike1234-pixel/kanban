@@ -32,6 +32,10 @@ var ErrUserNotFound = errors.New("user not found")
 // ErrMemberExists is returned when inviting someone who is already a member.
 var ErrMemberExists = errors.New("already a member")
 
+// ErrMemberNotFound is returned when changing or removing someone who isn't
+// a member of the workspace.
+var ErrMemberNotFound = errors.New("member not found")
+
 // ErrVersionConflict is returned when a card is updated with a version that
 // isn't its current one: someone else changed it since it was read.
 var ErrVersionConflict = errors.New("card version conflict")
@@ -75,6 +79,8 @@ type Store interface {
 	GetWorkspaces(ctx context.Context, userID string) ([]models.Workspace, error)
 	GetMembers(ctx context.Context, workspaceID, userID string) ([]models.Member, error)
 	AddMember(ctx context.Context, workspaceID, email, role, userID string) (models.Member, error)
+	UpdateMemberRole(ctx context.Context, workspaceID, memberID, role, userID string) error
+	RemoveMember(ctx context.Context, workspaceID, memberID, userID string) error
 	//#endregion
 
 	//#region Session operations

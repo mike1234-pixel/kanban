@@ -99,3 +99,65 @@ func (h *WorkspaceHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 }
 
 //#endregion
+
+// writeMemberError maps the store's member errors to responses. It returns
+// false if err is nil, so the handler carries on.
+func writeMemberError(w http.ResponseWriter, r *http.Request, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeWorkspaceNotFound, "Workspace not found")
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Only owners can change members")
+	case errors.Is(err, store.ErrMemberNotFound):
+		writeError(w, http.StatusNotFound, codeMemberNotFound, "That user isn't a member")
+	default:
+		writeInternalError(w, r, err)
+	}
+	return true
+}
+
+// #region Update Member Role
+func (h *WorkspaceHandler) UpdateMemberRole(w http.ResponseWriter, r *http.Request) {
+	user, ok := currentUser(w, r)
+	if !ok {
+		return
+	}
+
+	var payload struct {
+		Role string `json:"role" validate:"required,oneof=owner editor viewer"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		writeError(w, http.StatusBadRequest, codeInvalidJSON, "Invalid JSON payload")
+		return
+	}
+	if err := h.Validate.Struct(payload); err != nil {
+		writeError(w, http.StatusBadRequest, codeValidationFailed, err.Error())
+		return
+	}
+
+	err := h.Store.UpdateMemberRole(r.Context(), r.PathValue("id"), r.PathValue("userID"), payload.Role, user.ID)
+	if writeMemberError(w, r, err) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+//#endregion
+
+// #region Remove Member
+func (h *WorkspaceHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
+	user, ok := currentUser(w, r)
+	if !ok {
+		return
+	}
+
+	err := h.Store.RemoveMember(r.Context(), r.PathValue("id"), r.PathValue("userID"), user.ID)
+	if writeMemberError(w, r, err) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+//#endregion
