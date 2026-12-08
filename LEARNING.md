@@ -887,6 +887,39 @@ CREATE TABLE workspace_members (
 - `CHECK` makes any other role impossible (a database constraint, step 3).
 - The key's index starts with `workspace_id`, so "members of workspace X" is fast. "Workspaces of user Y" needs its own index on `user_id`.
 
+  Postgres **automatically creates an index for every primary key**. That's the "key's index". For `(workspace_id, user_id)`, the index keeps the rows sorted by `workspace_id` first, then by `user_id`:
+
+  | workspace_id | user_id |
+  | --- | --- |
+  | w1 | ada |
+  | w1 | bo |
+  | w2 | ada |
+  | w3 | bo |
+  | w7 | ada |
+
+  - **"Members of w1"** is fast. All the w1 rows sit together at the top, so Postgres jumps straight to them.
+  - **"Ada's workspaces"** is slow. Ada's rows are spread out (w1, w2, w7), so the index doesn't help and Postgres has to read every row.
+
+  The fix is a second index on `user_id` alone, which keeps Ada's rows together.
+
+  That means adding a **second index**, a separate sorted list, this time sorted by `user_id`:
+
+  ```sql
+  CREATE INDEX workspace_members_user_id_idx ON workspace_members (user_id);
+  ```
+
+  That index keeps the same rows in a different order:
+
+  | user_id | workspace_id |
+  | --- | --- |
+  | ada | w1 |
+  | ada | w2 |
+  | ada | w7 |
+  | bo | w1 |
+  | bo | w3 |
+
+  Now Ada's rows sit together, so "Ada's workspaces" is fast too. The table itself doesn't change. It just has **two indexes**, each sorted a different way, and Postgres picks whichever one fits the query. It's the same as `cards_column_id_idx` from step 6: an index on the column you search by. Step 7 needs it for listing a user's workspaces, for example in the sidebar.
+
 **Composite primary key.** A primary key is what makes each row unique. In `users`, it's one column, `id`: no two users can share an id.
 
 A **composite** primary key uses **two columns together**. In `workspace_members`, it's `(workspace_id, user_id)`, so the **pair** can't repeat:
