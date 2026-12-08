@@ -10,11 +10,11 @@ Optimise for my understanding of concepts, not for hand-writing code. Pace matte
 
 Workflow for each roadmap step (theory first, then code):
 
-1. **Write up** the step's concepts in `LEARNING.md` and add matching questions to `QUIZ.md`, before any code. Use worked examples from this codebase.
+1. **Write up** the step's concepts in `LEARNING.md` and add matching questions to `QUIZ.md`, before any code. Use worked examples from this codebase. At the same time, add every **Go syntax and SQL the step's code will need** to `LEARNING_GO.md` / `LEARNING_SQL.md`, with their quiz questions in `QUIZ_GO.md` / `QUIZ_SQL.md`, and list those new entries for me so I know to revise them too. I learn them upfront, never for the first time in a diff.
 2. **Revise:** I read the entries and ask questions. Explain one concept at a time, briefly, with its trade-offs.
 3. **Quiz** me on the step's questions to reinforce the concepts, until I feel comfortable.
-4. **Implement** the concepts in code yourself, in small steps, so each diff is easy to review. I don't hand-write the code; I learn by reading the diffs. After each diff, check my understanding with one question about what changed.
-5. **Update** the entries if the code ends up differing from what they say. Go syntax and SQL the diffs introduce go in `LEARNING_GO.md` / `QUIZ_GO.md` and `LEARNING_SQL.md` / `QUIZ_SQL.md`.
+4. **Implement** the concepts in code yourself, in small steps, so each diff is easy to review. I don't hand-write the code; I learn by reading the diffs. After each diff, check my understanding with one question about what changed, only about things I've already revised. One diff is one commit: write it, run it (each migration against Postgres), verify it, and commit it when I say so, before starting the next.
+5. **Update** the entries if the code ends up differing from what they say. If a diff needs Go or SQL that step 1 missed, stop and add the entry and quiz questions first, point me to them, and only then write the diff.
 
 Also:
 

@@ -6,6 +6,7 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
 
 - [Tables](#tables)
   - [`CREATE TABLE`](#create-table)
+  - [`ALTER TABLE`](#alter-table)
   - [Column types](#column-types)
   - [Constraints](#constraints)
   - [Quoting names](#quoting-names)
@@ -16,6 +17,7 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [`JOIN`](#join)
   - [Writes that check another table](#writes-that-check-another-table)
   - [`WITH` (CTEs)](#with-ctes)
+  - [`count(*)`](#count)
 - [Performance](#performance)
   - [Indexes](#indexes)
   - [`EXPLAIN`](#explain)
@@ -52,6 +54,20 @@ CREATE TABLE users (
 - The API uses `IF NOT EXISTS` for `card_movements` on startup; without it, the second `go run .` would fail.
 - `ALTER TABLE users ADD COLUMN …` changes an existing table.
 - `IF NOT EXISTS` never changes a table that's already there. Adding a rule to the `CREATE TABLE` only affects new databases; an existing one needs `ALTER TABLE`, e.g. `ALTER TABLE card_movements ADD FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE`. Adding a constraint fails if existing rows already break it.
+
+### `ALTER TABLE`
+
+Changes a table that already exists. Migrations use it, because `CREATE TABLE` only builds new tables.
+
+| Statement | Does | Used in |
+| --- | --- | --- |
+| `ALTER TABLE boards ADD COLUMN workspace_id UUID REFERENCES workspaces(id)` | Adds a column. Existing rows get `NULL` in it. | `00003` (expand) |
+| `ALTER TABLE boards ALTER COLUMN workspace_id SET NOT NULL` | Adds a rule to a column | contract |
+| `ALTER TABLE boards DROP COLUMN owner_id` | Removes a column and its data | contract |
+
+- `SET NOT NULL` **fails if any row is still `NULL`**, so it only works after the backfill.
+- Adding a `NOT NULL` column with no `DEFAULT` fails on a table that has rows: they'd have no value. That's why `workspace_id` starts nullable.
+- `DROP COLUMN` also drops the column's indexes and constraints (`boards_owner_id_idx`, its foreign key).
 
 ### Column types
 
@@ -223,6 +239,22 @@ SELECT workspace_id, user_id, 'owner' FROM pairs;
 - A CTE can also be a write (`new_workspaces` here). The whole `WITH` is **one statement**: it all succeeds or nothing is written.
 - `||` joins strings, and `''` is a quote inside a string: `'Ada' || '''s workspace'` → `Ada's workspace`.
 
+### `count(*)`
+
+An **aggregate**: it turns many rows into one value.
+
+```sql
+SELECT count(*) FROM boards WHERE workspace_id IS NULL   -- 0 after the backfill
+```
+
+| | After `00003` | After `00004` |
+| --- | --- | --- |
+| `count(*)` | 4 | 4 |
+| `count(workspace_id)` | 0 | 4 |
+
+- `count(*)` counts rows. `count(column)` counts only the rows where that column isn't `NULL`.
+- The last-owner rule asks "how many owners does w1 have?", but it can't use `count(*)` with `FOR UPDATE` (see [`SELECT … FOR UPDATE`](#select--for-update)).
+
 ## Performance
 
 ### Indexes
@@ -324,6 +356,16 @@ SELECT column_id FROM cards WHERE id = $1 FOR UPDATE
 
 - Only the selected rows are locked, not the table.
 - **Keep it to one table, with no joins or `EXISTS`.** After waiting, Postgres re-reads only the locked row, so other tables in the query can be out of date (#8). Check anything else in a second query.
+- **It can lock several rows.** The last-owner rule (step 7) locks every owner of a workspace:
+
+  ```sql
+  SELECT user_id FROM workspace_members
+  WHERE workspace_id = $1 AND role = 'owner'
+  FOR UPDATE
+  ```
+
+  Ada and Bo (both owners) demote each other at once. Ada's transaction locks both rows, sees 2 owners, demotes Bo and commits. Bo's was waiting; it re-reads, finds only Ada's row still `owner`, sees 1, and gets `409`.
+- **No aggregates.** `count(*)` returns a number, not rows, so there's nothing to lock and Postgres refuses `SELECT count(*) … FOR UPDATE`. Select the rows, then count them in Go with `len`.
 
 ### `version = version + 1`
 

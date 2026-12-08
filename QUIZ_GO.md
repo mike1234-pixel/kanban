@@ -288,6 +288,32 @@ Example: for `cards := []string{"a", "b"}`, the loop runs with `i = 0, item = "a
 `for _, item := range cards` when you don't need **the index**, which is the usual case.
 </details>
 
+### `switch`
+
+**63.** What happens after a matching `case` runs in a Go `switch`?
+
+- [ ] It falls through into the next case
+- [ ] It checks the remaining cases too
+- [x] The `switch` ends; no `break` needed
+- [ ] The `default` case runs as well
+
+<details><summary>Answer</summary>
+
+**Go never falls through.** In the handler, `case errors.Is(err, store.ErrNotFound):` writes the `404` and the `switch` is done; the `403` case never runs. In TypeScript, forgetting `break` would run the next case too.
+</details>
+
+**64.** What does `switch {` with no value after it do?
+
+- [x] Runs the first `case` whose condition is true
+- [ ] Switches on the zero value, `false`
+- [ ] Runs every `case` that's true
+- [ ] Nothing; it's a syntax error
+
+<details><summary>Answer</summary>
+
+Each `case` is **a true/false test**, a tidier `if … else if`. `case errors.Is(err, store.ErrNotFound):` → 404, `case errors.Is(err, store.ErrForbidden):` → 403, `case err != nil:` → 500.
+</details>
+
 ### Type conversion
 
 **16.** How do you convert a string to a byte slice?
@@ -884,6 +910,32 @@ The handler can't tell the difference, which is the point.
 <details><summary>Answer</summary>
 
 Example: `testStore` and `memCardStore` stand in for `PostgresStore`, so handler tests **run without a database**. Dependency injection is what lets you swap one in.
+</details>
+
+### Small interfaces: `*sql.DB` or `*sql.Tx`
+
+**65.** Why can `roleFor(ctx, q querier, …)` be given both `s.db` and `tx`?
+
+- [ ] `*sql.Tx` embeds `*sql.DB`
+- [x] Both have the one method `querier` asks for
+- [ ] Go converts one into the other automatically
+- [ ] `querier` is another name for `any`
+
+<details><summary>Answer</summary>
+
+`querier` only asks for `QueryRowContext`. **`*sql.DB` and `*sql.Tx` both have it**, so both satisfy it, with no `implements` keyword, just like `*PostgresStore` satisfies `Store`.
+</details>
+
+**66.** Inside `MoveCard`, why run the role lookup on `tx` rather than `s.db`?
+
+- [ ] `s.db` can't run a `SELECT` with a `JOIN`
+- [ ] It makes the query faster
+- [ ] `s.db` is closed while a transaction is open
+- [x] So the lookup is part of the same transaction
+
+<details><summary>Answer</summary>
+
+`s.db` would borrow **a different connection from the pool**, outside the transaction. On `tx`, the lookup runs on the same connection, after the card's `FOR UPDATE` lock, and is part of the same commit or rollback.
 </details>
 
 ## Errors

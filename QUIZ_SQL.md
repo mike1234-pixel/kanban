@@ -34,6 +34,44 @@ Example: your database already has `card_movements` from last month. You add `RE
 You run **`ALTER TABLE card_movements ADD FOREIGN KEY …`** once by hand. Step 6's migrations fix this properly.
 </details>
 
+### `ALTER TABLE`
+
+**36.** What do existing rows get when `ALTER TABLE … ADD COLUMN` adds a nullable column?
+
+- [ ] An empty string in the new column
+- [x] `NULL` in the new column
+- [ ] Nothing; the statement fails until they have values
+- [ ] A copy of the primary key
+
+<details><summary>Answer</summary>
+
+After `00003`, all 4 of Ada's boards had **`workspace_id` = `NULL`**, and the backfill filled them in. With `NOT NULL` and no `DEFAULT`, the `ADD COLUMN` itself would have failed, because those 4 rows would have no value.
+</details>
+
+**37.** When does `ALTER TABLE boards ALTER COLUMN workspace_id SET NOT NULL` fail?
+
+- [ ] When the column has an index
+- [ ] When the table has more than one row
+- [x] When any row still has `NULL` in that column
+- [ ] When it runs inside a migration
+
+<details><summary>Answer</summary>
+
+Postgres **checks every existing row** before adding the rule. That's why the contract step comes after the backfill: once `SELECT count(*) FROM boards WHERE workspace_id IS NULL` is 0, it succeeds.
+</details>
+
+**38.** What else is removed by `ALTER TABLE boards DROP COLUMN owner_id`?
+
+- [ ] Every board that had an owner
+- [ ] The users that the column referenced
+- [ ] Nothing; its index must be dropped first
+- [x] The column's indexes and constraints
+
+<details><summary>Answer</summary>
+
+An index on a column that no longer exists is useless, so **`boards_owner_id_idx` and the foreign key go with it**. The boards themselves stay; only that column's values are gone.
+</details>
+
 ### Column types
 
 **2.** What's the difference between `VARCHAR(100)` and `TEXT`?
@@ -344,6 +382,20 @@ Example: `DELETE FROM columns c USING boards b WHERE c.id = $1 AND b.id = c.boar
 Calling it in each `INSERT` would give Ada **two different ids**: w1 in `workspaces`, w9 in `workspace_members`. w9 doesn't exist, so the foreign key rejects the membership. In `pairs`, Ada → w1 is decided once and both inserts read it.
 </details>
 
+### `count(*)`
+
+**39.** What's the difference between `count(*)` and `count(workspace_id)`?
+
+- [ ] None; both count every row
+- [ ] `count(*)` skips rows that have any `NULL`
+- [x] `count(workspace_id)` skips rows where it's `NULL`
+- [ ] `count(workspace_id)` counts distinct values only
+
+<details><summary>Answer</summary>
+
+After `00003`, `boards` had `count(*)` = 4 but **`count(workspace_id)` = 0**, because every `workspace_id` was still `NULL`. After the backfill, both were 4.
+</details>
+
 ## Performance
 
 ### Indexes
@@ -529,6 +581,30 @@ Example: `UPDATE cards …` then `INSERT INTO card_movements …`, with no `BEGI
 Example: `MoveCard` waited while another move changed `c1` from `todo` to `doing`. Postgres **re-read the card (`doing`) but kept the old joined column (`todo`)**, so the `EXISTS` check failed and the card looked missing (#8).
 
 Lock the one row on its own, then check the rest in a second query.
+</details>
+
+**40.** Why can't the last-owner check use `SELECT count(*) … FOR UPDATE`?
+
+- [ ] `count(*)` is too slow inside a transaction
+- [x] `count(*)` returns a number, not rows to lock
+- [ ] `FOR UPDATE` only works on primary keys
+- [ ] Aggregates run outside the transaction
+
+<details><summary>Answer</summary>
+
+`FOR UPDATE` **locks rows**, and `count(*)` gives back one computed value, so Postgres refuses it. Instead: `SELECT user_id … WHERE role = 'owner' FOR UPDATE`, then `len(owners)` in Go.
+</details>
+
+**41.** Owners Ada and Bo demote each other at the same moment. With the owner rows locked by `FOR UPDATE`, what happens?
+
+- [ ] Both see two owners, and both succeed
+- [x] The second waits, then sees one owner and gets `409`
+- [ ] The second fails at once with a lock error
+- [ ] Postgres merges the two updates into one
+
+<details><summary>Answer</summary>
+
+Ada's transaction locks both owner rows, sees 2, demotes Bo and commits. Bo's transaction **was waiting on the lock**; it re-reads, finds only Ada's row still `owner`, counts 1, and refuses. The workspace keeps an owner.
 </details>
 
 ### `version = version + 1`

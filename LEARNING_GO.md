@@ -15,6 +15,7 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Multiple return values](#multiple-return-values)
   - [`if` with a short statement](#if-with-a-short-statement)
   - [`for`](#for)
+  - [`switch`](#switch)
   - [Type conversion](#type-conversion)
 - [Types](#types)
   - [Structs](#structs)
@@ -34,6 +35,7 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Functions as values](#functions-as-values)
   - [`defer`](#defer)
 - [Interfaces](#interfaces)
+  - [Small interfaces: `*sql.DB` or `*sql.Tx`](#small-interfaces-sqldb-or-sqltx)
 - [Errors](#errors)
   - [Errors are values](#errors-are-values)
   - [Sentinel errors](#sentinel-errors)
@@ -159,6 +161,36 @@ for i := 0; i < 3; i++ { ... }    // classic counter
 for i, card := range cards { ... } // each index and element
 for i := range 10 { ... }          // i = 0, 1, … 9
 ```
+
+### `switch`
+
+Runs the **first** matching `case`, then stops. Go never falls through to the next case, so there's no `break`.
+
+```go
+switch role {
+case "owner":
+	// ...
+case "editor", "viewer": // either value
+	// ...
+default: // nothing matched
+	// ...
+}
+```
+
+With **no value** after `switch`, each `case` is a true/false test, like `if … else if`. Handlers will use this to turn store errors into status codes:
+
+```go
+switch {
+case errors.Is(err, store.ErrNotFound):
+	writeError(w, http.StatusNotFound, codeBoardNotFound, "Board not found")
+case errors.Is(err, store.ErrForbidden):
+	writeError(w, http.StatusForbidden, codeForbidden, "You can't do that in this workspace")
+case err != nil:
+	writeInternalError(w, r, err)
+}
+```
+
+- Unlike TypeScript's `switch`, there's no fall-through, so no `break`.
 
 ### Type conversion
 
@@ -422,6 +454,24 @@ type Store interface {
 - Embedding an interface in a struct (`testStore` embeds `store.Store`) satisfies it with no methods written; calling one you didn't write panics.
 - 🧩 **Pattern: repository.** `Store` puts all data access behind one interface. Handlers ask for "a card" without knowing it comes from Postgres.
 - 🧩 **Pattern: dependency injection.** Handlers are given their store (`CardHandler{Store: dbStore}`) instead of creating it, so a test can give them a fake. The fake is called a **test double**.
+
+### Small interfaces: `*sql.DB` or `*sql.Tx`
+
+A function can ask for **only the methods it needs**, as a small interface. Then any type that has them fits.
+
+```go
+type querier interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func roleFor(ctx context.Context, q querier, boardID, userID string) (string, error)
+```
+
+- `*sql.DB` and `*sql.Tx` both have `QueryRowContext`, so **both satisfy `querier`**.
+- `roleFor(ctx, s.db, …)` runs on its own. `roleFor(ctx, tx, …)` runs inside `MoveCard`'s transaction, after its `FOR UPDATE`.
+- It's like a TypeScript parameter typed `{ queryRow(sql: string): Row }`: anything with that shape is accepted.
+- `args ...any` means "any number of extra arguments" (**variadic**). It's how `$1`, `$2`… values are passed.
+- Go convention: keep interfaces small, and define them where they're used.
 
 ## Errors
 
