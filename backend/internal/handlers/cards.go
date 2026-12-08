@@ -208,15 +208,17 @@ func (h *CardHandler) MoveCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	moved, err := h.Store.MoveCard(r.Context(), r.PathValue("id"), request.ColumnID, user.ID)
-	if errors.Is(err, store.ErrColumnNotFound) {
+	switch {
+	case errors.Is(err, store.ErrColumnNotFound):
 		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
 		return
-	}
-	if err != nil {
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !moved {
+	case !moved:
 		writeError(w, http.StatusNotFound, codeCardNotFound, "Card not found")
 		return
 	}

@@ -267,3 +267,22 @@ func TestUpdateCardByRole(t *testing.T) {
 		t.Errorf("editor: got %v, %v; want true, nil", ok, err)
 	}
 }
+
+// TestMoveCardByRole checks that a viewer can't move a card (ErrForbidden)
+// and an editor can.
+func TestMoveCardByRole(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	b := seedBoard(t, s)
+	editor := seedUser(t, s, "Ed Move")
+	viewer := seedUser(t, s, "Bo Move")
+	addMember(t, s, b.workspaceID, editor, "editor")
+	addMember(t, s, b.workspaceID, viewer, "viewer")
+
+	if _, err := s.MoveCard(ctx, b.cardID, b.doing, viewer); !errors.Is(err, ErrForbidden) {
+		t.Errorf("viewer: got %v, want ErrForbidden", err)
+	}
+	if ok, err := s.MoveCard(ctx, b.cardID, b.doing, editor); err != nil || !ok {
+		t.Errorf("editor: got %v, %v; want true, nil", ok, err)
+	}
+}

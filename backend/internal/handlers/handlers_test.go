@@ -353,6 +353,20 @@ func TestMoveCard(t *testing.T) {
 
 		assertError(t, response, 404, codeColumnNotFound)
 	})
+
+	t.Run("returns 403 for a viewer", func(t *testing.T) {
+		handler := CardHandler{
+			Store:    testStore{moveCard: func(string, string, string) (bool, error) { return false, store.ErrForbidden }},
+			Validate: testValidator(),
+		}
+		request := httptest.NewRequest("POST", "/cards/c1/move", strings.NewReader(`{"column_id":"7d1e2f3a-0000-4000-8000-0000000000c1"}`))
+		request.SetPathValue("id", "c1")
+		response := httptest.NewRecorder()
+
+		handler.MoveCard(response, asUser(request))
+
+		assertError(t, response, 403, codeForbidden)
+	})
 }
 
 func TestUpdateCard(t *testing.T) {

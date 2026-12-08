@@ -145,10 +145,11 @@ func (s *PostgresStore) UpdateCard(ctx context.Context, id string, updated model
 	return false, nil
 }
 
-// MoveCard changes a card's column and records the move atomically. It returns
-// false if the card is missing or someone else's, and ErrColumnNotFound if the
-// destination column is.
-func (s *PostgresStore) MoveCard(ctx context.Context, id, columnID, ownerID string) (bool, error) {
+// MoveCard changes a card's column and records the move atomically. It needs
+// at least the editor role for the card and the destination column. It
+// returns false if the card is missing or userID isn't a member,
+// ErrColumnNotFound if the destination column is, and ErrForbidden for a viewer.
+func (s *PostgresStore) MoveCard(ctx context.Context, id, columnID, userID string) (bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -167,17 +168,14 @@ func (s *PostgresStore) MoveCard(ctx context.Context, id, columnID, ownerID stri
 		return false, err
 	}
 
-	// Now the card is locked, check it's ownerID's.
-	var ownsCard bool
-	err = tx.QueryRowContext(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM columns col JOIN boards b ON b.id = col.board_id
-			WHERE col.id = $1 AND b.owner_id = $2)`, fromColumnID, ownerID).Scan(&ownsCard)
-	if err != nil {
-		return false, err
-	}
-	if !ownsCard {
+	// Now the card is locked, check userID's role on it, through the column it
+	// is in. On tx, not s.db: part of this transaction, on its connection.
+	err = requireColumnRole(ctx, tx, fromColumnID, userID, "editor")
+	if errors.Is(err, ErrNotFound) {
 		return false, nil
+	}
+	if err != nil {
+		return false, err // ErrForbidden, or a database error
 	}
 	// Already there: nothing to change or record. The deferred Rollback ends
 	// the transaction.
@@ -185,16 +183,12 @@ func (s *PostgresStore) MoveCard(ctx context.Context, id, columnID, ownerID stri
 		return true, nil
 	}
 
-	var canMoveThere bool
-	err = tx.QueryRowContext(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM columns col JOIN boards b ON b.id = col.board_id
-			WHERE col.id = $1 AND b.owner_id = $2)`, columnID, ownerID).Scan(&canMoveThere)
+	err = requireColumnRole(ctx, tx, columnID, userID, "editor")
+	if errors.Is(err, ErrNotFound) {
+		return false, ErrColumnNotFound
+	}
 	if err != nil {
 		return false, err
-	}
-	if !canMoveThere {
-		return false, ErrColumnNotFound
 	}
 	// Bump the version too, so an edit form opened before this move gets a
 	// conflict instead of saving the old column back.

@@ -36,7 +36,7 @@ type Store interface {
 	GetCards(ctx context.Context, userID string) ([]models.Card, error)
 	GetCardByID(ctx context.Context, id, userID string) (models.Card, error)
 	UpdateCard(ctx context.Context, id string, updated models.Card, userID string) (bool, error)
-	MoveCard(ctx context.Context, id, columnID, ownerID string) (bool, error)
+	MoveCard(ctx context.Context, id, columnID, userID string) (bool, error)
 	DeleteCard(ctx context.Context, id, userID string) (bool, error)
 	//#endregion
 
