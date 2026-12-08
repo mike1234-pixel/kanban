@@ -318,6 +318,32 @@ Example: `DELETE FROM columns c USING boards b WHERE c.id = $1 AND b.id = c.boar
 **`USING boards b` brings in the board**, so the `WHERE` can check its owner. Bo's ID matches nothing, so nothing is deleted.
 </details>
 
+### `WITH` (CTEs)
+
+**34.** What does `WITH pairs AS (SELECT …)` do?
+
+- [ ] Creates a permanent table called `pairs`
+- [ ] Runs the `SELECT` once for every row later
+- [x] Names a result so the rest of the statement can use it
+- [ ] Locks the rows the `SELECT` reads
+
+<details><summary>Answer</summary>
+
+`pairs` exists **only for that one statement**, like a table you can read from twice. The backfill reads it in both `INSERT`s, then it's gone. Nothing is created in the database.
+</details>
+
+**35.** Why does the backfill pick each `gen_random_uuid()` in a CTE instead of in each `INSERT`?
+
+- [x] So both inserts use the same workspace id for each user
+- [ ] Because `gen_random_uuid()` only works inside `WITH`
+- [ ] So the ids come out in sorted order
+- [ ] Because `INSERT` can't call functions
+
+<details><summary>Answer</summary>
+
+Calling it in each `INSERT` would give Ada **two different ids**: w1 in `workspaces`, w9 in `workspace_members`. w9 doesn't exist, so the foreign key rejects the membership. In `pairs`, Ada → w1 is decided once and both inserts read it.
+</details>
+
 ## Performance
 
 ### Indexes

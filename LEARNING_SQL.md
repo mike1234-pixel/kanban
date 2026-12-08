@@ -15,6 +15,7 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [Placeholders: `$1`, `$2`](#placeholders-1-2)
   - [`JOIN`](#join)
   - [Writes that check another table](#writes-that-check-another-table)
+  - [`WITH` (CTEs)](#with-ctes)
 - [Performance](#performance)
   - [Indexes](#indexes)
   - [`EXPLAIN`](#explain)
@@ -193,6 +194,34 @@ WHERE c.id = $1 AND b.id = c.board_id AND b.owner_id = $2
 ```
 
 Only rows that match the join and the `WHERE` are updated or deleted.
+
+### `WITH` (CTEs)
+
+**`WITH`** names a query's result so the next part of the statement can use it like a table. Each named part is a **CTE** (common table expression).
+
+From the backfill (`00004`):
+
+```sql
+WITH pairs AS (
+  SELECT id AS user_id, name, gen_random_uuid() AS workspace_id
+  FROM users
+),
+new_workspaces AS (
+  INSERT INTO workspaces (id, name)
+  SELECT workspace_id, name || '''s workspace' FROM pairs
+)
+INSERT INTO workspace_members (workspace_id, user_id, role)
+SELECT workspace_id, user_id, 'owner' FROM pairs;
+```
+
+| user_id | name | workspace_id |
+| --- | --- | --- |
+| ada | Ada | w1 |
+| bo | Bo | w2 |
+
+- `pairs` is worked out **once**, so both `INSERT`s read the same `workspace_id` for each user (Ada → w1 in both tables).
+- A CTE can also be a write (`new_workspaces` here). The whole `WITH` is **one statement**: it all succeeds or nothing is written.
+- `||` joins strings, and `''` is a quote inside a string: `'Ada' || '''s workspace'` → `Ada's workspace`.
 
 ## Performance
 
