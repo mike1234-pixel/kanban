@@ -400,6 +400,15 @@ func TestUpdateCard(t *testing.T) {
 		assertError(t, put(handler, 3), 409, codeCardVersionConflict)
 	})
 
+	t.Run("returns 403 for a viewer", func(t *testing.T) {
+		handler := CardHandler{
+			Store:    testStore{updateCard: func(string, models.Card, string) (bool, error) { return false, store.ErrForbidden }},
+			Validate: testValidator(),
+		}
+
+		assertError(t, put(handler, 3), 403, codeForbidden)
+	})
+
 	t.Run("rejects a save without a version", func(t *testing.T) {
 		called := false
 		handler := CardHandler{

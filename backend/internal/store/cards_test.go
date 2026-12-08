@@ -236,3 +236,34 @@ func TestCardsByRole(t *testing.T) {
 		t.Errorf("editor delete: got %v, %v; want true, nil", ok, err)
 	}
 }
+
+// TestUpdateCardByRole checks that an editor can edit a card, a viewer gets
+// ErrForbidden, a non-member ErrNotFound, and a column outside the caller's
+// workspaces ErrColumnNotFound.
+func TestUpdateCardByRole(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	b := seedBoard(t, s)
+	other := seedBoard(t, s) // another user's board
+	editor := seedUser(t, s, "Ed Update")
+	viewer := seedUser(t, s, "Bo Update")
+	addMember(t, s, b.workspaceID, editor, "editor")
+	addMember(t, s, b.workspaceID, viewer, "viewer")
+
+	edit := models.Card{ColumnID: b.todo, Title: "edited", Version: 1}
+	if _, err := s.UpdateCard(ctx, b.cardID, edit, viewer); !errors.Is(err, ErrForbidden) {
+		t.Errorf("viewer: got %v, want ErrForbidden", err)
+	}
+	if _, err := s.UpdateCard(ctx, b.cardID, edit, other.ownerID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("non-member: got %v, want ErrNotFound", err)
+	}
+
+	elsewhere := models.Card{ColumnID: other.todo, Title: "edited", Version: 1}
+	if _, err := s.UpdateCard(ctx, b.cardID, elsewhere, editor); !errors.Is(err, ErrColumnNotFound) {
+		t.Errorf("into another workspace's column: got %v, want ErrColumnNotFound", err)
+	}
+
+	if ok, err := s.UpdateCard(ctx, b.cardID, edit, editor); err != nil || !ok {
+		t.Errorf("editor: got %v, %v; want true, nil", ok, err)
+	}
+}

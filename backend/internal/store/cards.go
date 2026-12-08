@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"kanban/internal/models"
 )
@@ -96,23 +97,28 @@ func (s *PostgresStore) GetCardByID(ctx context.Context, id, userID string) (mod
 //#endregion
 
 // #region Update Card
-// UpdateCard only updates the card if both its current column and its new
-// column belong to ownerID; otherwise it returns false. It also only updates
-// if updated.Version is still the card's version (optimistic concurrency),
-// and bumps the version; if someone changed the card first, it returns
-// ErrVersionConflict.
-func (s *PostgresStore) UpdateCard(ctx context.Context, id string, updated models.Card, ownerID string) (bool, error) {
+// UpdateCard needs at least the editor role for the card and for the column
+// it's saved into: ErrNotFound / ErrForbidden for the card, ErrColumnNotFound
+// / ErrForbidden for the column. It also only updates if updated.Version is
+// still the card's version (optimistic concurrency), and bumps the version;
+// if someone changed the card first, it returns ErrVersionConflict.
+func (s *PostgresStore) UpdateCard(ctx context.Context, id string, updated models.Card, userID string) (bool, error) {
+	if err := requireCardRole(ctx, s.db, id, userID, "editor"); err != nil {
+		return false, err
+	}
+	err := requireColumnRole(ctx, s.db, updated.ColumnID, userID, "editor")
+	if errors.Is(err, ErrNotFound) {
+		return false, ErrColumnNotFound
+	}
+	if err != nil {
+		return false, err
+	}
+
 	query := `
-		UPDATE cards ca
-		SET column_id = $1, title = $2, description = $3, "order" = $4, version = ca.version + 1
-		WHERE ca.id = $5 AND ca.version = $7
-		  AND EXISTS (
-			SELECT 1 FROM columns col JOIN boards b ON b.id = col.board_id
-			WHERE col.id = ca.column_id AND b.owner_id = $6)
-		  AND EXISTS (
-			SELECT 1 FROM columns col JOIN boards b ON b.id = col.board_id
-			WHERE col.id = $1 AND b.owner_id = $6)`
-	result, err := s.db.ExecContext(ctx, query, updated.ColumnID, updated.Title, updated.Description, updated.Order, id, ownerID, updated.Version)
+		UPDATE cards
+		SET column_id = $1, title = $2, description = $3, "order" = $4, version = version + 1
+		WHERE id = $5 AND version = $6`
+	result, err := s.db.ExecContext(ctx, query, updated.ColumnID, updated.Title, updated.Description, updated.Order, id, updated.Version)
 
 	if err != nil {
 		return false, err
@@ -127,9 +133,9 @@ func (s *PostgresStore) UpdateCard(ctx context.Context, id string, updated model
 		return true, nil
 	}
 
-	// No row matched. If the card is yours but its version has moved on,
-	// someone saved first; otherwise it's missing or not yours.
-	current, err := s.GetCardByID(ctx, id, ownerID)
+	// No row matched. If the card is still there but its version has moved
+	// on, someone saved first; otherwise it was deleted in the meantime.
+	current, err := s.GetCardByID(ctx, id, userID)
 	if err != nil {
 		return false, err
 	}

@@ -126,15 +126,23 @@ func (h *CardHandler) UpdateCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	success, err := h.Store.UpdateCard(r.Context(), id, card, user.ID)
-	if errors.Is(err, store.ErrVersionConflict) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeCardNotFound, "Card not found")
+		return
+	case errors.Is(err, store.ErrColumnNotFound):
+		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case errors.Is(err, store.ErrVersionConflict):
 		writeError(w, http.StatusConflict, codeCardVersionConflict, "Someone else changed this card. Reload it and try again.")
 		return
-	}
-	if err != nil {
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !success {
+	case !success:
 		writeError(w, http.StatusNotFound, codeCardNotFound, "Card not found")
 		return
 	}
