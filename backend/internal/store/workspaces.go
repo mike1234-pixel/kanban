@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"kanban/internal/models"
 )
 
@@ -31,6 +32,72 @@ func (s *PostgresStore) GetWorkspaces(ctx context.Context, userID string) ([]mod
 		workspaces = append(workspaces, w)
 	}
 	return workspaces, rows.Err()
+}
+
+//#endregion
+
+// #region Get Members
+// GetMembers lists workspaceID's members. Any member can see them; anyone
+// else gets ErrNotFound.
+func (s *PostgresStore) GetMembers(ctx context.Context, workspaceID, userID string) ([]models.Member, error) {
+	if err := requireWorkspaceRole(ctx, s.db, workspaceID, userID, "viewer"); err != nil {
+		return nil, err
+	}
+
+	query := `
+		SELECT u.id, u.name, u.email, m.role
+		FROM workspace_members m
+		JOIN users u ON u.id = m.user_id
+		WHERE m.workspace_id = $1
+		ORDER BY m.created_at`
+	rows, err := s.db.QueryContext(ctx, query, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	members := []models.Member{}
+	for rows.Next() {
+		var m models.Member
+		if err := rows.Scan(&m.UserID, &m.Name, &m.Email, &m.Role); err != nil {
+			return nil, err
+		}
+		members = append(members, m)
+	}
+	return members, rows.Err()
+}
+
+//#endregion
+
+// #region Add Member
+// AddMember adds the user with this email to workspaceID with role. Only an
+// owner can: ErrNotFound for non-members, ErrForbidden for editors and
+// viewers. ErrUserNotFound if nobody has the email, ErrMemberExists if
+// they're already in (the composite primary key rejects the second row).
+func (s *PostgresStore) AddMember(ctx context.Context, workspaceID, email, role, userID string) (models.Member, error) {
+	if err := requireWorkspaceRole(ctx, s.db, workspaceID, userID, "owner"); err != nil {
+		return models.Member{}, err
+	}
+
+	m := models.Member{Email: email, Role: role}
+	err := s.db.QueryRowContext(ctx, `SELECT id, name FROM users WHERE email = $1`, email).Scan(&m.UserID, &m.Name)
+	if err == sql.ErrNoRows {
+		return models.Member{}, ErrUserNotFound
+	}
+	if err != nil {
+		return models.Member{}, err
+	}
+
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)`,
+		workspaceID, m.UserID, role)
+	if isUniqueViolation(err) {
+		return models.Member{}, ErrMemberExists
+	}
+	if err != nil {
+		return models.Member{}, err
+	}
+	return m, nil
 }
 
 //#endregion

@@ -49,6 +49,17 @@ type Workspace struct {
 
 //#endregion
 
+// #region Member
+// Member is one person in a workspace, with their role there.
+type Member struct {
+	UserID string `json:"user_id"`
+	Name   string `json:"name"`
+	Email  string `json:"email"`
+	Role   string `json:"role"`
+}
+
+//#endregion
+
 // #region User
 type User struct {
 	ID        string    `json:"id" validate:"required,uuid"`

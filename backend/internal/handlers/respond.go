@@ -19,6 +19,7 @@ const (
 	codeBoardExists     = "BOARD_ALREADY_EXISTS"
 
 	codeWorkspaceNotFound = "WORKSPACE_NOT_FOUND"
+	codeMemberExists      = "MEMBER_ALREADY_EXISTS"
 
 	codeColumnNotFound   = "COLUMN_NOT_FOUND"
 	codeColumnIDRequired = "COLUMN_ID_REQUIRED"

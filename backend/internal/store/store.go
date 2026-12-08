@@ -26,6 +26,12 @@ var ErrNotFound = errors.New("not found")
 // their role can't do this, e.g. a viewer creating a board (403).
 var ErrForbidden = errors.New("forbidden")
 
+// ErrUserNotFound is returned when an invite's email doesn't belong to any user.
+var ErrUserNotFound = errors.New("user not found")
+
+// ErrMemberExists is returned when inviting someone who is already a member.
+var ErrMemberExists = errors.New("already a member")
+
 // ErrVersionConflict is returned when a card is updated with a version that
 // isn't its current one: someone else changed it since it was read.
 var ErrVersionConflict = errors.New("card version conflict")
@@ -67,6 +73,8 @@ type Store interface {
 
 	//#region Workspace operations
 	GetWorkspaces(ctx context.Context, userID string) ([]models.Workspace, error)
+	GetMembers(ctx context.Context, workspaceID, userID string) ([]models.Member, error)
+	AddMember(ctx context.Context, workspaceID, email, role, userID string) (models.Member, error)
 	//#endregion
 
 	//#region Session operations

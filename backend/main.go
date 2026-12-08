@@ -66,9 +66,11 @@ func main() {
 	mux.Handle("POST /cards/{id}/move", protected(cardHandler.MoveCard))
 	mux.Handle("DELETE /cards/{id}", protected(cardHandler.DeleteCard))
 
-	workspaceHandler := &handlers.WorkspaceHandler{Store: dbStore}
+	workspaceHandler := &handlers.WorkspaceHandler{Store: dbStore, Validate: validate}
 
 	mux.Handle("GET /workspaces", protected(workspaceHandler.ListWorkspaces))
+	mux.Handle("GET /workspaces/{id}/members", protected(workspaceHandler.ListMembers))
+	mux.Handle("POST /workspaces/{id}/members", protected(workspaceHandler.AddMember))
 
 	userHandler := &handlers.UserHandler{Store: dbStore, Validate: validate}
 

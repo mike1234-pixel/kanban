@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"kanban/internal/models"
@@ -80,5 +81,35 @@ func TestGetWorkspaces(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Name != "List Test's workspace" || got[0].Role != "owner" {
 		t.Fatalf("got %+v, want one \"List Test's workspace\" as owner", got)
+	}
+}
+
+// TestAddMember checks that an owner can invite by email, the invitee then
+// sees the workspace, a second invite is ErrMemberExists, and an editor
+// can't invite (ErrForbidden).
+func TestAddMember(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	ada := seedUser(t, s, "Ada Invite")
+	bo := seedUser(t, s, "Bo Invite")
+	carol := seedUser(t, s, "Carol Invite")
+	workspaceID := personalWorkspace(t, s, ada)
+
+	if _, err := s.AddMember(ctx, workspaceID, bo+"@example.com", "editor", ada); err != nil {
+		t.Fatalf("owner invite: %v", err)
+	}
+	members, err := s.GetMembers(ctx, workspaceID, bo)
+	if err != nil || len(members) != 2 {
+		t.Fatalf("members as Bo: got %d, %v; want 2", len(members), err)
+	}
+
+	if _, err := s.AddMember(ctx, workspaceID, bo+"@example.com", "viewer", ada); !errors.Is(err, ErrMemberExists) {
+		t.Errorf("second invite: got %v, want ErrMemberExists", err)
+	}
+	if _, err := s.AddMember(ctx, workspaceID, carol+"@example.com", "viewer", bo); !errors.Is(err, ErrForbidden) {
+		t.Errorf("editor invite: got %v, want ErrForbidden", err)
+	}
+	if _, err := s.AddMember(ctx, workspaceID, "nobody@example.com", "viewer", ada); !errors.Is(err, ErrUserNotFound) {
+		t.Errorf("unknown email: got %v, want ErrUserNotFound", err)
 	}
 }
