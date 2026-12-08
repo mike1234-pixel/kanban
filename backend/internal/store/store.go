@@ -56,6 +56,10 @@ type Store interface {
 	GetUserByEmail(ctx context.Context, email string) (models.User, error)
 	//#endregion
 
+	//#region Workspace operations
+	GetWorkspaces(ctx context.Context, userID string) ([]models.Workspace, error)
+	//#endregion
+
 	//#region Session operations
 	CreateSession(ctx context.Context, tokenHash, userID string, expiresAt time.Time) error
 	GetSessionUser(ctx context.Context, tokenHash string) (models.User, error)

@@ -39,6 +39,16 @@ type Card struct {
 
 //#endregion
 
+// #region Workspace
+// Workspace is one of the logged-in user's workspaces, with their role in it.
+type Workspace struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Role string `json:"role"` // the caller's role: "owner", "editor" or "viewer"
+}
+
+//#endregion
+
 // #region User
 type User struct {
 	ID        string    `json:"id" validate:"required,uuid"`
