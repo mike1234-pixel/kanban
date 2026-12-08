@@ -17,6 +17,15 @@ var ErrBoardExists = errors.New("board already exists")
 // exist or belongs to another user.
 var ErrColumnNotFound = errors.New("column not found")
 
+// ErrNotFound is returned when something doesn't exist, or the caller isn't a
+// member of its workspace. The two look the same, so non-members can't learn
+// that it exists (404).
+var ErrNotFound = errors.New("not found")
+
+// ErrForbidden is returned when the caller is a member of the workspace, but
+// their role can't do this, e.g. a viewer creating a board (403).
+var ErrForbidden = errors.New("forbidden")
+
 // ErrVersionConflict is returned when a card is updated with a version that
 // isn't its current one: someone else changed it since it was read.
 var ErrVersionConflict = errors.New("card version conflict")

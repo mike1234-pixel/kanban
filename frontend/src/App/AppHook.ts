@@ -9,6 +9,9 @@ export type WorkspaceModal = 'card' | 'column' | 'board' | null
 export const useBoardWorkspace = () => {
   const queryClient = useQueryClient()
   const boardsQuery = useQuery({ queryKey: ['boards'], queryFn: api.boards })
+  // The API lists the personal workspace first; new boards go there for now.
+  const workspacesQuery = useQuery({ queryKey: ['workspaces'], queryFn: api.workspaces })
+  const personalWorkspace = workspacesQuery.data?.[0]
   const [activeId, setActiveId] = useState('')
   const [modal, setModal] = useState<WorkspaceModal>(null)
   const [editingCard, setEditingCard] = useState<Card | null>(null)
@@ -96,8 +99,8 @@ export const useBoardWorkspace = () => {
   const saveTitle = ({ title }: TitleFormValues) => {
     if (modal === 'column' && board) {
       mutation.mutate(() => api.createColumn(board.id, title, columns.length))
-    } else if (modal === 'board') {
-      mutation.mutate(() => api.createBoard(title))
+    } else if (modal === 'board' && personalWorkspace) {
+      mutation.mutate(() => api.createBoard(title, personalWorkspace.id))
     }
   }
 

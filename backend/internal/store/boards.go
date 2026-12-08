@@ -8,10 +8,17 @@ import (
 )
 
 // #region Save Board
+// SaveBoard returns ErrNotFound if the caller (board.OwnerID) isn't a member
+// of board.WorkspaceID, and ErrForbidden if they're only a viewer.
 func (s *PostgresStore) SaveBoard(ctx context.Context, board models.Board) (time.Time, error) {
-	query := `INSERT INTO boards (id, title, owner_id) VALUES ($1, $2, $3) RETURNING created_at`
+	if err := requireWorkspaceRole(ctx, s.db, board.WorkspaceID, board.OwnerID, "editor"); err != nil {
+		return time.Time{}, err
+	}
+
+	// owner_id is still written until the contract migration drops it.
+	query := `INSERT INTO boards (id, title, owner_id, workspace_id) VALUES ($1, $2, $3, $4) RETURNING created_at`
 	var createdAt time.Time
-	err := s.db.QueryRowContext(ctx, query, board.ID, board.Title, board.OwnerID).Scan(&createdAt)
+	err := s.db.QueryRowContext(ctx, query, board.ID, board.Title, board.OwnerID, board.WorkspaceID).Scan(&createdAt)
 	if isUniqueViolation(err) {
 		return time.Time{}, ErrBoardExists
 	}

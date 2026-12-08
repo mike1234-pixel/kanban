@@ -18,8 +18,16 @@ export type Column = {
 export type Board = {
   id: string
   title: string
+  workspace_id?: string
   created_at?: string
   columns: Column[]
+}
+
+// A workspace the logged-in user belongs to, with their role in it.
+export type Workspace = {
+  id: string
+  name: string
+  role: 'owner' | 'editor' | 'viewer'
 }
 
 export type User = {
@@ -77,10 +85,11 @@ export const api = {
     method: 'POST', body: JSON.stringify({ email, password }),
   }),
   logout: () => request<void>('/logout', { method: 'POST' }),
+  workspaces: () => request<Workspace[]>('/workspaces'),
   boards: () => request<Board[]>('/boards'),
   board: (id: string) => request<Board>(`/boards/${id}`),
-  createBoard: (title: string) => request<Board>('/boards', {
-    method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), title, columns: [] }),
+  createBoard: (title: string, workspaceId: string) => request<Board>('/boards', {
+    method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), workspace_id: workspaceId, title, columns: [] }),
   }),
   createColumn: (boardId: string, title: string, position: number) => request<Column>('/columns', {
     method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), board_id: boardId, title, position }),

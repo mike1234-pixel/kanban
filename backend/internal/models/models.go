@@ -4,10 +4,13 @@ import "time"
 
 // #region Board
 type Board struct {
-	ID        string    `json:"id" validate:"required,uuid"`
-	Title     string    `json:"title" validate:"required,min=3,max=100"`
-	Columns   []Column  `json:"columns" validate:"dive"`
-	CreatedAt time.Time `json:"created_at,omitempty"`
+	ID    string `json:"id" validate:"required,uuid"`
+	Title string `json:"title" validate:"required,min=3,max=100"`
+	// WorkspaceID is the workspace the board belongs to. Creating a board
+	// needs at least the editor role in it.
+	WorkspaceID string    `json:"workspace_id" validate:"required,uuid"`
+	Columns     []Column  `json:"columns" validate:"dive"`
+	CreatedAt   time.Time `json:"created_at,omitempty"`
 
 	// OwnerID is set from the logged-in user, never from the request body.
 	OwnerID string `json:"-"`

@@ -12,10 +12,13 @@ const (
 	codeInvalidJSON      = "INVALID_JSON"
 	codeValidationFailed = "VALIDATION_FAILED"
 	codeInternalError    = "INTERNAL_ERROR"
+	codeForbidden        = "FORBIDDEN" // a member whose role can't do this, on any endpoint
 
 	codeBoardNotFound   = "BOARD_NOT_FOUND"
 	codeBoardIDRequired = "BOARD_ID_REQUIRED"
 	codeBoardExists     = "BOARD_ALREADY_EXISTS"
+
+	codeWorkspaceNotFound = "WORKSPACE_NOT_FOUND"
 
 	codeColumnNotFound   = "COLUMN_NOT_FOUND"
 	codeColumnIDRequired = "COLUMN_ID_REQUIRED"

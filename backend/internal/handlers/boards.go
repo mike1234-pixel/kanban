@@ -38,11 +38,17 @@ func (h *BoardHandler) CreateBoard(w http.ResponseWriter, r *http.Request) {
 	board.OwnerID = user.ID
 
 	createdAt, err := h.Store.SaveBoard(r.Context(), board)
-	if err != nil {
-		if errors.Is(err, store.ErrBoardExists) {
-			writeError(w, http.StatusConflict, codeBoardExists, "A board with this ID already exists")
-			return
-		}
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeWorkspaceNotFound, "Workspace not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case errors.Is(err, store.ErrBoardExists):
+		writeError(w, http.StatusConflict, codeBoardExists, "A board with this ID already exists")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
 	}

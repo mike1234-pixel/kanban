@@ -147,7 +147,7 @@ func TestCreateBoard(t *testing.T) {
 			}},
 			Validate: testValidator(),
 		}
-		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","title":"Sprint planning","columns":[]}`))
+		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning","columns":[]}`))
 		response := httptest.NewRecorder()
 
 		handler.CreateBoard(response, asUser(request))
@@ -199,7 +199,7 @@ func TestCreateBoard(t *testing.T) {
 			Store:    testStore{saveBoard: func(models.Board) error { return store.ErrBoardExists }},
 			Validate: testValidator(),
 		}
-		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","title":"Sprint planning"}`))
+		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
 		response := httptest.NewRecorder()
 
 		handler.CreateBoard(response, asUser(request))
@@ -207,12 +207,38 @@ func TestCreateBoard(t *testing.T) {
 		assertError(t, response, 409, codeBoardExists)
 	})
 
+	t.Run("returns 404 when the caller isn't a member of the workspace", func(t *testing.T) {
+		handler := BoardHandler{
+			Store:    testStore{saveBoard: func(models.Board) error { return store.ErrNotFound }},
+			Validate: testValidator(),
+		}
+		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
+		response := httptest.NewRecorder()
+
+		handler.CreateBoard(response, asUser(request))
+
+		assertError(t, response, 404, codeWorkspaceNotFound)
+	})
+
+	t.Run("returns 403 when the caller's role is too low", func(t *testing.T) {
+		handler := BoardHandler{
+			Store:    testStore{saveBoard: func(models.Board) error { return store.ErrForbidden }},
+			Validate: testValidator(),
+		}
+		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
+		response := httptest.NewRecorder()
+
+		handler.CreateBoard(response, asUser(request))
+
+		assertError(t, response, 403, codeForbidden)
+	})
+
 	t.Run("returns an internal error when persistence fails", func(t *testing.T) {
 		handler := BoardHandler{
 			Store:    testStore{saveBoard: func(models.Board) error { return errors.New("database unavailable") }},
 			Validate: testValidator(),
 		}
-		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","title":"Sprint planning"}`))
+		request := httptest.NewRequest("POST", "/boards", strings.NewReader(`{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Sprint planning"}`))
 		response := httptest.NewRecorder()
 
 		handler.CreateBoard(response, asUser(request))
@@ -742,7 +768,7 @@ func TestBoardOwnership(t *testing.T) {
 			Store:    testStore{saveBoard: func(board models.Board) error { saved = board; return nil }},
 			Validate: testValidator(),
 		}
-		body := `{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","title":"Hack","owner_id":"` + otherUserID + `"}`
+		body := `{"id":"4c85d3f2-e917-4a3f-929a-11b02499a33f","workspace_id":"6b057c00-017a-4916-913d-c6e521930e89","title":"Hack","owner_id":"` + otherUserID + `"}`
 		request := httptest.NewRequest("POST", "/boards", strings.NewReader(body))
 		response := httptest.NewRecorder()
 
