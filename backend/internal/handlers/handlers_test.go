@@ -967,3 +967,16 @@ func TestCreateCardOnSomeoneElsesColumnIs404(t *testing.T) {
 	}
 	assertError(t, response, 404, codeColumnNotFound)
 }
+
+func TestCreateCardAsViewerIs403(t *testing.T) {
+	handler := CardHandler{
+		Store:    testStore{saveCard: func(models.Card, string) (bool, error) { return false, store.ErrForbidden }},
+		Validate: testValidator(),
+	}
+	body := `{"id":"5e6f7a8b-0000-4000-8000-0000000000d1","column_id":"7d1e2f3a-0000-4000-8000-0000000000c1","title":"Write tests","order":0}`
+	response := httptest.NewRecorder()
+
+	handler.CreateCard(response, asUser(httptest.NewRequest("POST", "/cards", strings.NewReader(body))))
+
+	assertError(t, response, 403, codeForbidden)
+}

@@ -193,3 +193,46 @@ func TestMoveCardBumpsVersion(t *testing.T) {
 		t.Fatalf("want ErrVersionConflict, got %v", err)
 	}
 }
+
+// TestCardsByRole checks that any member can read a card, an editor can add
+// and delete one, a viewer gets ErrForbidden, and a non-member ErrNotFound.
+func TestCardsByRole(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	b := seedBoard(t, s)
+	editor := seedUser(t, s, "Ed Cards")
+	viewer := seedUser(t, s, "Bo Cards")
+	carol := seedUser(t, s, "Carol Cards")
+	addMember(t, s, b.workspaceID, editor, "editor")
+	addMember(t, s, b.workspaceID, viewer, "viewer")
+
+	if card, err := s.GetCardByID(ctx, b.cardID, viewer); err != nil || card.ID != b.cardID {
+		t.Errorf("viewer read: got %q, %v; want the card", card.ID, err)
+	}
+	if card, err := s.GetCardByID(ctx, b.cardID, carol); err != nil || card.ID != "" {
+		t.Errorf("non-member read: got %q, %v; want none", card.ID, err)
+	}
+
+	var id string
+	if err := s.db.QueryRowContext(ctx, `SELECT gen_random_uuid()`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	card := models.Card{ID: id, ColumnID: b.todo, Title: "c2", Order: 1}
+
+	if _, err := s.SaveCard(ctx, card, viewer); !errors.Is(err, ErrForbidden) {
+		t.Errorf("viewer create: got %v, want ErrForbidden", err)
+	}
+	if _, err := s.SaveCard(ctx, card, carol); !errors.Is(err, ErrNotFound) {
+		t.Errorf("non-member create: got %v, want ErrNotFound", err)
+	}
+	if ok, err := s.SaveCard(ctx, card, editor); err != nil || !ok {
+		t.Fatalf("editor create: got %v, %v; want true, nil", ok, err)
+	}
+
+	if _, err := s.DeleteCard(ctx, card.ID, viewer); !errors.Is(err, ErrForbidden) {
+		t.Errorf("viewer delete: got %v, want ErrForbidden", err)
+	}
+	if ok, err := s.DeleteCard(ctx, card.ID, editor); err != nil || !ok {
+		t.Errorf("editor delete: got %v, %v; want true, nil", ok, err)
+	}
+}

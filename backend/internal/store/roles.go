@@ -54,6 +54,21 @@ func requireColumnRole(ctx context.Context, q querier, columnID, userID, minRole
 	return checkRole(role, err, minRole)
 }
 
+// requireCardRole does the same for a card:
+// cards → columns → boards → workspace_members.
+func requireCardRole(ctx context.Context, q querier, cardID, userID, minRole string) error {
+	var role string
+	err := q.QueryRowContext(ctx, `
+		SELECT m.role
+		FROM cards ca
+		JOIN columns col ON col.id = ca.column_id
+		JOIN boards b ON b.id = col.board_id
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE ca.id = $1 AND m.user_id = $2`,
+		cardID, userID).Scan(&role)
+	return checkRole(role, err, minRole)
+}
+
 // checkRole turns a role lookup's result into ErrNotFound, ErrForbidden or nil.
 func checkRole(role string, err error, minRole string) error {
 	if err == sql.ErrNoRows {

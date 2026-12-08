@@ -7,16 +7,16 @@ import (
 	"kanban/internal/models"
 )
 
-// SaveCard inserts the card only if its column belongs to ownerID. It
-// returns false (nothing inserted) if the column is missing or someone else's.
-func (s *PostgresStore) SaveCard(ctx context.Context, card models.Card, ownerID string) (bool, error) {
-	query := `
-		INSERT INTO cards (id, column_id, title, description, "order")
-		SELECT $1, $2, $3, $4, $5
-		WHERE EXISTS (
-			SELECT 1 FROM columns col JOIN boards b ON b.id = col.board_id
-			WHERE col.id = $2 AND b.owner_id = $6)`
-	res, err := s.db.ExecContext(ctx, query, card.ID, card.ColumnID, card.Title, card.Description, card.Order, ownerID)
+// SaveCard needs at least the editor role in the column's workspace:
+// ErrNotFound if the column is missing or userID isn't a member, ErrForbidden
+// for a viewer.
+func (s *PostgresStore) SaveCard(ctx context.Context, card models.Card, userID string) (bool, error) {
+	if err := requireColumnRole(ctx, s.db, card.ColumnID, userID, "editor"); err != nil {
+		return false, err
+	}
+
+	query := `INSERT INTO cards (id, column_id, title, description, "order") VALUES ($1, $2, $3, $4, $5)`
+	res, err := s.db.ExecContext(ctx, query, card.ID, card.ColumnID, card.Title, card.Description, card.Order)
 	if err != nil {
 		return false, err
 	}
@@ -25,16 +25,18 @@ func (s *PostgresStore) SaveCard(ctx context.Context, card models.Card, ownerID 
 }
 
 // #region Get Cards
-func (s *PostgresStore) GetCards(ctx context.Context, ownerID string) ([]models.Card, error) {
+// GetCards lists the cards on every board userID can read.
+func (s *PostgresStore) GetCards(ctx context.Context, userID string) ([]models.Card, error) {
 
 	query := `
 		SELECT ca.id, ca.column_id, ca.title, ca.description, ca."order", ca.version
 		FROM cards ca
 		JOIN columns col ON col.id = ca.column_id
 		JOIN boards b ON b.id = col.board_id
-		WHERE b.owner_id = $1`
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE m.user_id = $1`
 
-	rows, err := s.db.QueryContext(ctx, query, ownerID)
+	rows, err := s.db.QueryContext(ctx, query, userID)
 
 	if err != nil {
 		return nil, err
@@ -64,18 +66,21 @@ func (s *PostgresStore) GetCards(ctx context.Context, ownerID string) ([]models.
 //#endregion
 
 // #region Get Card By Id
-func (s *PostgresStore) GetCardByID(ctx context.Context, id, ownerID string) (models.Card, error) {
+// GetCardByID returns an empty Card if it doesn't exist or userID isn't a
+// member of its workspace. Any role can read.
+func (s *PostgresStore) GetCardByID(ctx context.Context, id, userID string) (models.Card, error) {
 
 	query := `
 		SELECT ca.id, ca.column_id, ca.title, ca.description, ca."order", ca.version
 		FROM cards ca
 		JOIN columns col ON col.id = ca.column_id
 		JOIN boards b ON b.id = col.board_id
-		WHERE ca.id = $1 AND b.owner_id = $2`
+		JOIN workspace_members m ON m.workspace_id = b.workspace_id
+		WHERE ca.id = $1 AND m.user_id = $2`
 
 	var c models.Card
 
-	err := s.db.QueryRowContext(ctx, query, id, ownerID).Scan(&c.ID, &c.ColumnID, &c.Title, &c.Description, &c.Order, &c.Version)
+	err := s.db.QueryRowContext(ctx, query, id, userID).Scan(&c.ID, &c.ColumnID, &c.Title, &c.Description, &c.Order, &c.Version)
 
 	if err == sql.ErrNoRows { // query ran successfully, but there wasn't a card matching what I asked for.
 		return models.Card{}, nil // return empty card to signal not found
@@ -202,14 +207,14 @@ func (s *PostgresStore) MoveCard(ctx context.Context, id, columnID, ownerID stri
 //#endregion
 
 // #region Delete Card
-func (s *PostgresStore) DeleteCard(ctx context.Context, id, ownerID string) (bool, error) {
-	query := `
-		DELETE FROM cards ca
-		WHERE ca.id = $1 AND EXISTS (
-			SELECT 1 FROM columns col JOIN boards b ON b.id = col.board_id
-			WHERE col.id = ca.column_id AND b.owner_id = $2)`
+// DeleteCard needs at least the editor role.
+func (s *PostgresStore) DeleteCard(ctx context.Context, id, userID string) (bool, error) {
+	if err := requireCardRole(ctx, s.db, id, userID, "editor"); err != nil {
+		return false, err
+	}
 
-	result, err := s.db.ExecContext(ctx, query, id, ownerID)
+	query := `DELETE FROM cards WHERE id = $1`
+	result, err := s.db.ExecContext(ctx, query, id)
 
 	if err != nil {
 		return false, err

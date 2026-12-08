@@ -36,11 +36,17 @@ func (h *CardHandler) CreateCard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	saved, err := h.Store.SaveCard(r.Context(), card, user.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !saved {
+	case !saved:
 		writeError(w, http.StatusNotFound, codeColumnNotFound, "Column not found")
 		return
 	}
@@ -154,11 +160,17 @@ func (h *CardHandler) DeleteCard(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 
 	success, err := h.Store.DeleteCard(r.Context(), id, user.ID)
-	if err != nil {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeCardNotFound, "Card not found")
+		return
+	case errors.Is(err, store.ErrForbidden):
+		writeError(w, http.StatusForbidden, codeForbidden, "Your role in this workspace can't do this")
+		return
+	case err != nil:
 		writeInternalError(w, r, err)
 		return
-	}
-	if !success {
+	case !success:
 		writeError(w, http.StatusNotFound, codeCardNotFound, "Card not found")
 		return
 	}

@@ -32,12 +32,12 @@ var ErrVersionConflict = errors.New("card version conflict")
 
 type Store interface {
 	//#region Card Operations
-	SaveCard(ctx context.Context, card models.Card, ownerID string) (bool, error)
-	GetCards(ctx context.Context, ownerID string) ([]models.Card, error)
-	GetCardByID(ctx context.Context, id, ownerID string) (models.Card, error)
+	SaveCard(ctx context.Context, card models.Card, userID string) (bool, error)
+	GetCards(ctx context.Context, userID string) ([]models.Card, error)
+	GetCardByID(ctx context.Context, id, userID string) (models.Card, error)
 	UpdateCard(ctx context.Context, id string, updated models.Card, ownerID string) (bool, error)
 	MoveCard(ctx context.Context, id, columnID, ownerID string) (bool, error)
-	DeleteCard(ctx context.Context, id, ownerID string) (bool, error)
+	DeleteCard(ctx context.Context, id, userID string) (bool, error)
 	//#endregion
 
 	//#region Column Operations
