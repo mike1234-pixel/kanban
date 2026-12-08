@@ -144,7 +144,7 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 
 <!-- Update this as you progress -->
 
-Working on: step 7 (collaboration). Its `LEARNING.md` entries and quiz questions 131–150 are written. Next: I revise, quiz, then we implement. Steps 1–6 are complete.
+Working on: step 7 (collaboration). Implementation is done (8 Dec); next I revise the new Go/SQL entries (`LEARNING_SQL` `ALTER TABLE`, `count(*)`, `FOR UPDATE` bullets, quiz 34–41; `LEARNING_GO` `switch`, small interfaces, quiz 63–66) and try sharing in the frontend. Steps 1–6 are complete.
 
 - After step 7: side quest on AI tooling (context engineering, tool use, harness, skills, MCP, prompt injection and security, models and cost, loop engineering, evals), about a week in early January. Its entries and quiz get written when it starts.
 
@@ -164,8 +164,12 @@ Working on: step 7 (collaboration). Its `LEARNING.md` entries and quiz questions
     - **Known gap:** cards can't be moved on touch screens (HTML5 drag and drop doesn't work there).
 
 - Step 7 changes the schema (`workspaces`, `workspace_members`, moving `boards.owner_id` to `workspace_id`), so every change is a new numbered migration, never an edit to `00001` or `00002`.
-  - Done: `00003` (expand: `workspaces`, `workspace_members`, nullable `boards.workspace_id`), `00004` (backfill personal workspaces), `SaveUser` creates a personal workspace in one transaction.
-  - Known gap, fix within step 7: deleting a user removes their membership but leaves their workspace (and, after the contract step, its boards) behind with no members. Decide what happens (e.g. delete workspaces the user was the only member of) when doing the members work.
+  - Done: migrations `00003` (expand), `00004` (backfill personal workspaces), `00005` (contract: `workspace_id NOT NULL`, `owner_id` dropped).
+  - Done: `SaveUser` creates a personal workspace in one transaction; `GET /workspaces`.
+  - Done: role checks in `store/roles.go` (`requireWorkspaceRole`, `requireBoardRole`, `requireColumnRole`, `requireCardRole`, all via `checkRole` and a `querier`). Reads need membership; writes need editor. `ErrNotFound` → 404, `ErrForbidden` → 403 `FORBIDDEN`. `MoveCard` checks on `tx`.
+  - Done: members endpoints (`GET`/`POST /workspaces/{id}/members`, `PUT`/`DELETE /workspaces/{id}/members/{userID}`), owners only for changes. Last-owner rule: owner rows locked with `FOR UPDATE`, `409 LAST_OWNER`; `TestLastOwnerConcurrent` fails without the lock.
+  - Done: `DeleteUser` deletes workspaces the user was alone in, and refuses (409) while they're the only owner of a shared one.
+  - Not done: the frontend only uses the personal workspace (no workspace list, roles or invite UI). #10: the `/users/{id}` routes aren't behind `RequireAuth`.
 
 - Done (step 6): concepts in `LEARNING.md`, quiz questions 99–118 (plus 110a, 110b, 114a).
   - Done: goose migrations. `00001_initial_schema.sql` (all tables, `IF NOT EXISTS`) runs on startup from `NewPostgresStore` via `//go:embed`; the README's hand-run SQL is gone.

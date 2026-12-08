@@ -2,20 +2,22 @@
 
 Work through these in order. Don't add several at once.
 
-1. **CRUD** ✅ ✅
-2. **HTTP fundamentals:** status codes, JSON encode/decode, validation, path/query params, consistent errors, Content-Type, request lifecycle, `context.Context` ✅ ✅
-3. **Authentication / authorization:** users, password hashing (bcrypt or Argon2id), sessions + cookies (sessions before JWTs), auth middleware, ownership checks (403 vs 404), database constraints ✅
-4. **Transactions:** a dedicated MoveCard operation that updates the card's column and writes a movement-history row in one transaction (`BeginTx` / `Commit` / `Rollback`) ✅ ✅
-5. **Concurrency:** race conditions (two users moving the same card), `SELECT ... FOR UPDATE`, isolation levels, optimistic vs pessimistic concurrency, goroutines, mutexes, channels ✅ ✅
-6. **Database tooling:** what `database/sql` boilerplate costs, then the alternatives: sqlx (maps SQL results into structs), sqlc (generates Go code from SQL), ORMs (generate SQL from Go code). Convert one store file to sqlc and compare. Plus **migrations**: numbered SQL files (e.g. with goose or golang-migrate) that build every database the same way, replacing the hand-run SQL in `README.md` and preventing schema drift. Plus **indexes and query cost**: Big O (a full table scan is O(n), an index lookup is O(log n)), why Postgres indexes are B-trees, reading `EXPLAIN ANALYZE`, and adding the missing `cards.column_id` index in a migration. ✅
-7. **Collaboration:** workspaces (teams) own boards; users join them through `workspace_members` with a role (`owner`, `editor`, `viewer`). Every user gets a personal workspace. Role-based access control: non-members get `404`, a viewer who tries to edit gets `403`. Invite and remove members. Move `boards.owner_id` to `boards.workspace_id` with a data migration. Two different people can now move the same card, so step 5's race becomes real.
-8. **WebSockets:** real-time board updates, hub/broadcast pattern, connection lifecycle, heartbeats, disconnect cleanup, backpressure
-9. **Background workers:** the queue data structure (first in, first out), then an in-process job queue (`chan Job` + worker goroutines) for audit events and notifications
-10. **Caching / Redis**
-11. **Observability:** structured logging with `log/slog`, request IDs, latency and query timing, error tracking, metrics
-12. **Testing**
-13. **Docker + deployment:** build the API into a Docker image and deploy it to a managed host (e.g. Fly.io or Render) with managed Postgres; environment variables and secrets (no `DB_PASSWORD` in git); a domain and HTTPS (fixes the `Secure` cookie on Safari); running migrations on deploy; reading the server's logs. Plus a **cloud and infrastructure overview** (awareness, not expertise; nothing built): IaaS vs PaaS vs serverless; Kubernetes (what pods, deployments and services are, and when a team needs it); Terraform and infrastructure as code; VPCs and networking basics; IAM (who can access what); CI/CD pipelines.
-14. **Production architecture:** system design for scaling: load balancers, running several API servers (horizontal scaling, and why sessions in Postgres make that easy), database read replicas, and rate limiting. Also service-to-service communication with gRPC (HTTP/2, Protocol Buffers, `.proto` contracts) vs REST. Exercise: move the notification worker (step 9) into its own service and call it over gRPC.
+| # | Step | Description | Status |
+| --- | --- | --- | --- |
+| 1 | **CRUD** |  | ✅ ✅ |
+| 2 | **HTTP fundamentals** | status codes, JSON encode/decode, validation, path/query params, consistent errors, Content-Type, request lifecycle, `context.Context` | ✅ ✅ |
+| 3 | **Authentication / authorization** | users, password hashing (bcrypt or Argon2id), sessions + cookies (sessions before JWTs), auth middleware, ownership checks (403 vs 404), database constraints | ✅ |
+| 4 | **Transactions** | a dedicated MoveCard operation that updates the card's column and writes a movement-history row in one transaction (`BeginTx` / `Commit` / `Rollback`) | ✅ ✅ |
+| 5 | **Concurrency** | race conditions (two users moving the same card), `SELECT ... FOR UPDATE`, isolation levels, optimistic vs pessimistic concurrency, goroutines, mutexes, channels | ✅ ✅ |
+| 6 | **Database tooling** | what `database/sql` boilerplate costs, then the alternatives: sqlx (maps SQL results into structs), sqlc (generates Go code from SQL), ORMs (generate SQL from Go code). Convert one store file to sqlc and compare. Plus **migrations**: numbered SQL files (e.g. with goose or golang-migrate) that build every database the same way, replacing the hand-run SQL in `README.md` and preventing schema drift. Plus **indexes and query cost**: Big O (a full table scan is O(n), an index lookup is O(log n)), why Postgres indexes are B-trees, reading `EXPLAIN ANALYZE`, and adding the missing `cards.column_id` index in a migration. | ✅ |
+| 7 | **Collaboration** | workspaces (teams) own boards; users join them through `workspace_members` with a role (`owner`, `editor`, `viewer`). Every user gets a personal workspace. Role-based access control: non-members get `404`, a viewer who tries to edit gets `403`. Invite and remove members. Move `boards.owner_id` to `boards.workspace_id` with a data migration. Two different people can now move the same card, so step 5's race becomes real. |  |
+| 8 | **WebSockets** | real-time board updates, hub/broadcast pattern, connection lifecycle, heartbeats, disconnect cleanup, backpressure |  |
+| 9 | **Background workers** | the queue data structure (first in, first out), then an in-process job queue (`chan Job` + worker goroutines) for audit events and notifications |  |
+| 10 | **Caching / Redis** |  |  |
+| 11 | **Observability** | structured logging with `log/slog`, request IDs, latency and query timing, error tracking, metrics |  |
+| 12 | **Testing** |  |  |
+| 13 | **Docker + deployment** | build the API into a Docker image and deploy it to a managed host (e.g. Fly.io or Render) with managed Postgres; environment variables and secrets (no `DB_PASSWORD` in git); a domain and HTTPS (fixes the `Secure` cookie on Safari); running migrations on deploy; reading the server's logs. Plus a **cloud and infrastructure overview** (awareness, not expertise; nothing built): IaaS vs PaaS vs serverless; Kubernetes (what pods, deployments and services are, and when a team needs it); Terraform and infrastructure as code; VPCs and networking basics; IAM (who can access what); CI/CD pipelines. |  |
+| 14 | **Production architecture** | system design for scaling: load balancers, running several API servers (horizontal scaling, and why sessions in Postgres make that easy), database read replicas, and rate limiting. Also service-to-service communication with gRPC (HTTP/2, Protocol Buffers, `.proto` contracts) vs REST. Exercise: move the notification worker (step 9) into its own service and call it over gRPC. |  |
 
 ## Side quests
 

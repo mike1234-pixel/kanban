@@ -991,6 +991,7 @@ The simplest invite: an owner adds an **existing user, by email, with a role** (
 - Rule: a workspace always keeps **at least one owner**. Removing or demoting the last owner → `409`.
 - That rule is a check-then-act. Two owners demoting each other at the same moment could both see "another owner exists" and both succeed, leaving none: step 5's race. Fix: in one transaction, lock the workspace's owner rows with `SELECT … FOR UPDATE` before checking.
 - Removing a member deletes one `workspace_members` row. The boards stay (they belong to the workspace); the removed user now gets `404`s.
+- Deleting a user deletes any workspace they were alone in (and its boards). If they're the only owner of a workspace others are in, it's refused with `409` until someone else is made owner.
 
 ### Data migrations
 
