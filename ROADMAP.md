@@ -4,7 +4,9 @@ Work through these in order. Don't add several at once.
 
 | # | Step | Description | Status |
 | --- | --- | --- | --- |
-| 1 | **CRUD** |  | ✅ ✅ |
+| 0a | **Go** | the Go syntax the whole roadmap uses: `LEARNING_GO.md`, quiz in `QUIZ_GO.md` | ✅ |
+| 0b | **SQL** | the SQL and Postgres the whole roadmap uses: `LEARNING_SQL.md`, quiz in `QUIZ_SQL.md` | ✅ |
+| 1 | **CRUD** | create, read, update and delete boards, columns and cards; routes with path patterns (`GET /boards/{id}`); one handler and one store method per operation | ✅ ✅ |
 | 2 | **HTTP fundamentals** | status codes, JSON encode/decode, validation, path/query params, consistent errors, Content-Type, request lifecycle, `context.Context` | ✅ ✅ |
 | 3 | **Authentication / authorization** | users, password hashing (bcrypt or Argon2id), sessions + cookies (sessions before JWTs), auth middleware, ownership checks (403 vs 404), database constraints | ✅ |
 | 4 | **Transactions** | a dedicated MoveCard operation that updates the card's column and writes a movement-history row in one transaction (`BeginTx` / `Commit` / `Rollback`) | ✅ ✅ |
@@ -13,9 +15,9 @@ Work through these in order. Don't add several at once.
 | 7 | **Collaboration** | workspaces (teams) own boards; users join them through `workspace_members` with a role (`owner`, `editor`, `viewer`). Every user gets a personal workspace. Role-based access control: non-members get `404`, a viewer who tries to edit gets `403`. Invite and remove members. Move `boards.owner_id` to `boards.workspace_id` with a data migration. Two different people can now move the same card, so step 5's race becomes real. | ✅ |
 | 8 | **WebSockets** | real-time board updates, hub/broadcast pattern, connection lifecycle, heartbeats, disconnect cleanup, backpressure |  |
 | 9 | **Background workers** | the queue data structure (first in, first out), then an in-process job queue (`chan Job` + worker goroutines) for audit events and notifications |  |
-| 10 | **Caching / Redis** |  |  |
+| 10 | **Caching / Redis** | cache-aside (read Redis first; on a miss, read Postgres and store the result with an expiry time); clearing a cached value when the data changes; what's worth caching and what isn't; Redis as shared state when several API servers run at once |  |
 | 11 | **Observability** | structured logging with `log/slog`, request IDs, latency and query timing, error tracking, metrics |  |
-| 12 | **Testing** |  |  |
+| 12 | **Testing** | unit tests vs integration tests; fakes vs a real Postgres; table-driven tests; `httptest`; the race detector; coverage; testing WebSockets and background workers |  |
 | 13 | **Docker + deployment** | build the API into a Docker image and deploy it to a managed host (e.g. Fly.io or Render) with managed Postgres; environment variables and secrets (no `DB_PASSWORD` in git); a domain and HTTPS (fixes the `Secure` cookie on Safari); running migrations on deploy; reading the server's logs. Plus a **cloud and infrastructure overview** (awareness, not expertise; nothing built): IaaS vs PaaS vs serverless; Kubernetes (what pods, deployments and services are, and when a team needs it); Terraform and infrastructure as code; VPCs and networking basics; IAM (who can access what); CI/CD pipelines. |  |
 | 14 | **Production architecture** | system design for scaling: load balancers, running several API servers (horizontal scaling, and why sessions in Postgres make that easy), database read replicas, and rate limiting. Also service-to-service communication with gRPC (HTTP/2, Protocol Buffers, `.proto` contracts) vs REST. Exercise: move the notification worker (step 9) into its own service and call it over gRPC. |  |
 
