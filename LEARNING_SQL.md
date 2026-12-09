@@ -8,6 +8,7 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [`CREATE TABLE`](#create-table)
   - [`ALTER TABLE`](#alter-table)
   - [Column types](#column-types)
+  - [`JSONB`](#jsonb)
   - [Constraints](#constraints)
   - [Quoting names](#quoting-names)
 - [Queries](#queries)
@@ -18,6 +19,8 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [Writes that check another table](#writes-that-check-another-table)
   - [`WITH` (CTEs)](#with-ctes)
   - [`count(*)`](#count)
+  - [`NULL` and `IS NULL`](#null-and-is-null)
+  - [`LIMIT` and `OFFSET`](#limit-and-offset)
 - [Performance](#performance)
   - [Indexes](#indexes)
   - [`EXPLAIN`](#explain)
@@ -27,6 +30,8 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [`SELECT … FOR UPDATE`](#select--for-update)
   - [`version = version + 1`](#version--version--1)
   - [`gen_random_uuid()`](#gen_random_uuid)
+- [Access](#access)
+  - [Roles and `GRANT`](#roles-and-grant)
 
 ## Tables
 
@@ -78,6 +83,28 @@ Changes a table that already exists. Migrations use it, because `CREATE TABLE` o
 | `TEXT` | Text of any length | `description`, `password_hash` |
 | `INTEGER` | Whole numbers | `position`, `"order"` |
 | `TIMESTAMPTZ` | A moment in time, with time zone | `created_at`, `expires_at` |
+
+### `JSONB`
+
+A column type that stores JSON. Used in step 9, for audit events: each kind of event has different details.
+
+```sql
+CREATE TABLE audit_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  action TEXT NOT NULL,
+  data JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO audit_events (action, data)
+VALUES ('card.moved', '{"card_id": "c1", "to_column": "Done"}');
+
+SELECT data->>'to_column' FROM audit_events;   -- 'Done'
+```
+
+- `->>` reads one field as text.
+- In Go, pass the bytes from `json.Marshal` as the parameter.
+- Use it for details you store and show. Fields you filter or join on often should be normal columns.
 
 ### Constraints
 
@@ -255,6 +282,33 @@ SELECT count(*) FROM boards WHERE workspace_id IS NULL   -- 0 after the backfill
 - `count(*)` counts rows. `count(column)` counts only the rows where that column isn't `NULL`.
 - The last-owner rule asks "how many owners does w1 have?", but it can't use `count(*)` with `FOR UPDATE` (see [`SELECT … FOR UPDATE`](#select--for-update)).
 
+### `NULL` and `IS NULL`
+
+`NULL` means "no value". Used in step 9: a notification's `read_at` is `NULL` until it's read.
+
+```sql
+SELECT id FROM notifications WHERE user_id = $1 AND read_at IS NULL;   -- unread
+UPDATE notifications SET read_at = NOW() WHERE id = $1;                -- mark read
+```
+
+- `read_at = NULL` never matches anything. Always write `IS NULL` or `IS NOT NULL`.
+- In Go, scan a nullable column into a type that can hold "no value", e.g. `sql.NullTime`.
+
+### `LIMIT` and `OFFSET`
+
+Return one page of rows. Used in step 9, for `GET /notifications?page=3`.
+
+```sql
+SELECT id, text, created_at FROM notifications
+WHERE user_id = $1
+ORDER BY created_at DESC
+LIMIT 20 OFFSET 40;   -- page 3: skip 40 rows, return the next 20
+```
+
+- `OFFSET` = `(page - 1) * 20`.
+- Always use it with `ORDER BY`, or the pages can overlap.
+- Postgres still reads the skipped rows, so very deep pages get slower.
+
 ## Performance
 
 ### Indexes
@@ -380,3 +434,20 @@ WHERE id = $2 AND version = $3
 ### `gen_random_uuid()`
 
 A built-in Postgres function (version 13+) that returns a new random UUID. The test helpers use it with `RETURNING id` to create rows: `INSERT INTO boards (id, …) VALUES (gen_random_uuid(), …) RETURNING id`.
+
+## Access
+
+### Roles and `GRANT`
+
+A **role** is a database user. A new role can do nothing until it is given rights with `GRANT`. Used in the AI tooling side quest (a read-only user for the MCP server) and step 13 (the deployed API's user).
+
+```sql
+CREATE ROLE mcp_reader LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE kanban TO mcp_reader;
+GRANT USAGE ON SCHEMA public TO mcp_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO mcp_reader;   -- read only
+```
+
+- `mcp_reader` can run `SELECT`; an `INSERT`, `UPDATE`, `DELETE` or `DROP TABLE` fails with `permission denied`.
+- The deployed API gets a role that can read and write rows, but can't create users or change other databases.
+- `REVOKE` takes a right away.

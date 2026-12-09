@@ -438,6 +438,32 @@ The embedded field's name **is its type's name**, `User`. So the full form is `p
 `payload.Name` is the shortcut Go gives you, and it's what you'll usually write.
 </details>
 
+### Replacing an embedded method
+
+**71.** `statusRecorder` embeds `http.ResponseWriter` and writes its own `WriteHeader`. What happens when a handler calls `Write`?
+
+- [ ] It fails: `Write` isn't defined on `statusRecorder`
+- [ ] It calls `WriteHeader` instead
+- [ ] It writes nothing until `status` is set
+- [x] It goes to the embedded `ResponseWriter`
+
+<details><summary>Answer</summary>
+
+Only `WriteHeader` is replaced. **Every other method still goes to the embedded value**, so `Header` and `Write` work as normal.
+</details>
+
+**72.** Why does step 11 wrap the `ResponseWriter` this way?
+
+- [x] To record the status code the handler sends, so middleware can log it
+- [ ] To make responses faster
+- [ ] To add `Content-Type: application/json`
+- [ ] To stop handlers writing twice
+
+<details><summary>Answer</summary>
+
+A plain `http.ResponseWriter` **doesn't let you read back the code** that was sent. The recorder saves it in `status` and then passes it on.
+</details>
+
 ### Pointers
 
 **23.** What do `&x` and `*T` mean?
@@ -666,6 +692,58 @@ Example: `delete(ages, "Ada")`. If `"Ada"` isn't there, **it does nothing**, so 
 Go **deliberately randomises it**, so code can't rely on an order that might change.
 
 Example: ranging over `{"Ada": 36, "Bo": 41}` might give Bo first one run and Ada first the next. Collect the keys, `sort` them, then loop over those.
+</details>
+
+### Sets: `map[K]struct{}`
+
+**67.** How do you make a set in Go?
+
+- [ ] With the built-in `set` type
+- [x] A map whose values are `struct{}`
+- [ ] A slice with no duplicates allowed
+- [ ] A struct with one field per item
+
+<details><summary>Answer</summary>
+
+Go has **no set type**. The hub keeps `map[*Client]struct{}`: `clients[c] = struct{}{}` adds a client, `delete(clients, c)` removes it.
+</details>
+
+**68.** Why use `struct{}` as the value?
+
+- [ ] Maps need a struct value
+- [ ] It makes lookups faster
+- [ ] It sorts the keys
+- [x] It takes no memory, and shows the value means nothing
+
+<details><summary>Answer</summary>
+
+Only the keys matter in a set. **`struct{}` has no fields, so it uses no memory.** `map[*Client]bool` works too.
+</details>
+
+### Slices as a queue
+
+**69.** What order does a queue use?
+
+- [x] First in, first out
+- [ ] Last in, first out
+- [ ] Sorted by value
+- [ ] Random
+
+<details><summary>Answer</summary>
+
+Jobs leave **in the order they arrived**: "email ada" is added first, so it's taken first with `queue[0]`, then removed with `queue = queue[1:]`.
+</details>
+
+**70.** Why does step 9 use a buffered channel instead of a slice as its queue?
+
+- [ ] Slices can't grow
+- [ ] Channels use less memory
+- [x] A channel is safe for several goroutines at once; a slice isn't
+- [ ] A slice can't remove from the front
+
+<details><summary>Answer</summary>
+
+Handlers add jobs and workers take them, **all in different goroutines**. A slice would need a mutex; a channel already handles that.
 </details>
 
 ### Choosing a data structure
@@ -1041,6 +1119,58 @@ Example: from `backend/`, `go test ./...` runs the tests in `internal/handlers`,
 `go test .` would only run tests in `backend/` itself.
 </details>
 
+### Table-driven tests
+
+**73.** What is a table-driven test?
+
+- [ ] A test that reads its cases from a database table
+- [x] One test that loops over a slice of cases, each run with `t.Run`
+- [ ] A test for every row in a table
+- [ ] A test that prints its results as a table
+
+<details><summary>Answer</summary>
+
+Example: a slice of `{name, role, want}` cases, **`{"viewer can't edit", "viewer", 403}`**, `{"editor can edit", "editor", 200}`, all checked by the same code.
+</details>
+
+**74.** What does adding a new case to a table-driven test take?
+
+- [ ] A new test function
+- [ ] A new `_test.go` file
+- [ ] A new helper
+- [x] One more line in the slice
+
+<details><summary>Answer</summary>
+
+The check is written once. **A new case is one struct in the slice**, e.g. `{"owner can edit", "owner", 200}`.
+</details>
+
+### `httptest.NewServer`
+
+**75.** Why do WebSocket tests need `httptest.NewServer` rather than `httptest.NewRecorder`?
+
+- [ ] The recorder doesn't support JSON
+- [ ] The recorder only works with `GET`
+- [x] A WebSocket needs a connection that stays open; a recorder only records one response
+- [ ] `NewServer` is faster
+
+<details><summary>Answer</summary>
+
+`NewServer` starts **a real server on a free port** (`srv.URL`), so the test can connect and keep sending and receiving messages.
+</details>
+
+**76.** What should follow `srv := httptest.NewServer(handler)`?
+
+- [ ] `srv.Start()`
+- [x] `defer srv.Close()`
+- [ ] `srv.Wait()`
+- [ ] Nothing; it closes itself
+
+<details><summary>Answer</summary>
+
+The server keeps running until it's closed. **`defer srv.Close()` stops it when the test ends.**
+</details>
+
 ## Concurrency
 
 ### `go func() { … }()`
@@ -1113,4 +1243,320 @@ Locking the read, check and write together makes them one step, like Postgres's 
 Example: with `func (s memCardStore) UpdateCard`, each call gets **its own copy of the struct, including its own unlocked mutex**. Every goroutine locks a different mutex, so nothing waits.
 
 `func (s *memCardStore)` shares one mutex between all calls. `go vet` warns about copied mutexes.
+</details>
+
+### `select`
+
+**77.** What does `select` do?
+
+- [ ] Picks a random goroutine to run
+- [ ] Reads every channel in order
+- [ ] Chooses a row from the database
+- [x] Waits on several channels and runs the case that's ready first
+
+<details><summary>Answer</summary>
+
+A client's write loop waits on **a message to send, the heartbeat ticker, and `ctx.Done()`**, and handles whichever comes first.
+</details>
+
+**78.** What does a `default` case change in a `select`?
+
+- [x] If no case is ready, `default` runs straight away instead of waiting
+- [ ] It runs after every other case
+- [ ] It runs when a channel is closed
+- [ ] It makes `select` wait for ever
+
+<details><summary>Answer</summary>
+
+Step 8: `case c.send <- msg:` or **`default:` (the buffer is full, so disconnect the client)**. One slow browser can't hold up everyone else.
+</details>
+
+### Timers and durations
+
+**79.** What is `ticker.C`?
+
+- [ ] The number of ticks so far
+- [ ] A function to call every tick
+- [x] A channel that receives a value at each tick
+- [ ] The ticker's duration
+
+<details><summary>Answer</summary>
+
+Because it's a channel, **it can be a case in a `select`**: `case <-ticker.C:` sends a heartbeat every 30 seconds.
+</details>
+
+**80.** How do you measure how long a request took?
+
+- [ ] `time.Duration(start)`
+- [ ] `time.Now() - start`
+- [ ] `time.Tick(start)`
+- [x] `start := time.Now()`, then `time.Since(start)`
+
+<details><summary>Answer</summary>
+
+`time.Since(start)` returns a **`time.Duration`**, e.g. `12.4ms`. Step 11 logs it for every request.
+</details>
+
+### Cancelling with `context`
+
+**81.** What does `context.WithTimeout(r.Context(), 2*time.Second)` give you?
+
+- [ ] A context that starts after 2 seconds
+- [x] A context that is cancelled after 2 seconds, plus a `cancel` function
+- [ ] A copy of the request that retries for 2 seconds
+- [ ] A timer channel
+
+<details><summary>Answer</summary>
+
+Calls given that `ctx`, like a database query, **stop after 2 seconds**. You still `defer cancel()` to free it early when you're done.
+</details>
+
+**82.** How does a goroutine find out its context was cancelled?
+
+- [ ] It checks `ctx == nil`
+- [ ] It gets a panic
+- [ ] `cancel()` returns `true`
+- [x] `<-ctx.Done()` receives
+
+<details><summary>Answer</summary>
+
+`ctx.Done()` is a channel that **receives once the context ends**. `ctx.Err()` then says why: `context.Canceled` or `context.DeadlineExceeded`.
+</details>
+
+### Graceful shutdown
+
+**83.** What does `srv.Shutdown(ctx)` do?
+
+- [ ] Kills the server at once
+- [ ] Restarts the server
+- [x] Refuses new requests and waits for the current ones to finish
+- [ ] Closes the database
+
+<details><summary>Answer</summary>
+
+Requests already running **get to finish** (up to the context's timeout, e.g. 10 seconds), so no one gets a half-written response.
+</details>
+
+**84.** Why does step 13 need graceful shutdown?
+
+- [x] A deploy stops the old server with `SIGTERM`; it should finish its work first
+- [ ] Docker can't start a program without it
+- [ ] HTTPS needs it
+- [ ] It makes the binary smaller
+
+<details><summary>Answer</summary>
+
+Every deploy **stops the old server**. `signal.NotifyContext` turns `SIGTERM` into a cancelled context, so the server can finish requests and queued jobs before it exits.
+</details>
+
+## Packages for steps 8–14
+
+### `json.Marshal` and `json.Unmarshal`
+
+**85.** What does `json.Marshal(card)` return?
+
+- [ ] It writes the JSON to the response
+- [x] The JSON as `[]byte`, and an error
+- [ ] A `models.Card`
+- [ ] A JSON string printed to the terminal
+
+<details><summary>Answer</summary>
+
+You get **the bytes to keep**: send the same bytes to every client on a board, or store them in Redis. `json.NewEncoder(w)` writes to the response instead.
+</details>
+
+**86.** Why does `json.Unmarshal(data, &c)` take a pointer?
+
+- [ ] JSON needs pointers
+- [ ] It's faster
+- [ ] To avoid copying `data`
+- [x] So it can fill in your variable
+
+<details><summary>Answer</summary>
+
+Same reason as `Decode(&user)`: a function gets a copy of what you pass, so **only a pointer lets it change your `c`**.
+</details>
+
+### WebSockets: `coder/websocket`
+
+**87.** What does `websocket.Accept(w, r, nil)` do?
+
+- [x] Turns the HTTP request into a WebSocket connection
+- [ ] Accepts a message from the browser
+- [ ] Checks the user is logged in
+- [ ] Starts a new server
+
+<details><summary>Answer</summary>
+
+The browser sends a normal HTTP request asking to switch. **`Accept` agrees, and returns a `conn`** you then `Read` and `Write` messages on.
+</details>
+
+**88.** How does the server learn a browser has gone?
+
+- [ ] The browser sends a "goodbye" message every time
+- [ ] The hub checks every hour
+- [x] `Read`, `Write` or `Ping` returns an error
+- [ ] Postgres tells it
+
+<details><summary>Answer</summary>
+
+A closed tab or lost Wi-Fi often sends nothing. **The next `Ping` or `Write` fails**, and that's the signal to remove the client from the hub.
+</details>
+
+### `log/slog`
+
+**89.** What makes `slog` logging "structured"?
+
+- [ ] Lines are indented
+- [ ] Logs go to a database
+- [ ] Each level has its own file
+- [x] Each line is a message plus key–value pairs, e.g. as JSON
+
+<details><summary>Answer</summary>
+
+`logger.Info("request", "status", 500, "path", "/boards")` becomes JSON, so you can **search by field**: every line where `status` is 500.
+</details>
+
+**90.** What does `logger.With("request_id", id)` return?
+
+- [ ] One log line
+- [ ] The request's ID
+- [x] A logger that adds `request_id` to every line it logs
+- [ ] A new log file
+
+<details><summary>Answer</summary>
+
+Give that logger to the rest of the request and **every line it writes carries the same `request_id`**, so you can find all lines for one request.
+</details>
+
+### Redis: `go-redis`
+
+**91.** What does `redis.Nil` mean?
+
+- [ ] Redis is down
+- [x] The key isn't there: a cache miss
+- [ ] The value is an empty string
+- [ ] The value was too large to store
+
+<details><summary>Answer</summary>
+
+It's a **sentinel error, not a failure**. Check it with `errors.Is(err, redis.Nil)`, then read from Postgres instead.
+</details>
+
+**92.** What does the `5*time.Minute` do in `rdb.Set(ctx, "board:b1", data, 5*time.Minute)`?
+
+- [ ] Waits 5 minutes before saving
+- [ ] Retries for 5 minutes
+- [ ] Locks the key for 5 minutes
+- [x] Deletes the key after 5 minutes
+
+<details><summary>Answer</summary>
+
+It's the key's **expiry time**. After 5 minutes Redis removes it, so the next read misses and loads fresh data from Postgres.
+</details>
+
+### Metrics: Prometheus client
+
+**93.** What is the difference between a counter and a histogram?
+
+- [ ] A counter is for errors; a histogram is for requests
+- [x] A counter only goes up; a histogram records values like durations
+- [ ] A counter resets every minute; a histogram doesn't
+- [ ] They're the same, with different names
+
+<details><summary>Answer</summary>
+
+Counter: **requests served** (`Inc()` adds 1). Histogram: **how long each took**, so you can see how many were slow.
+</details>
+
+**94.** Where does a Prometheus metric get read from?
+
+- [ ] The log file
+- [ ] Postgres
+- [x] An endpoint on the API, `GET /metrics`
+- [ ] Redis
+
+<details><summary>Answer</summary>
+
+`promhttp.Handler()` serves **every registered metric as text** at `/metrics`. A Prometheus server reads that page every few seconds.
+</details>
+
+### Rate limiting: `x/time/rate`
+
+**95.** What does `rate.NewLimiter(5, 10)` allow?
+
+- [ ] 5 clients, 10 requests each
+- [ ] 10 requests a second, 5 at once
+- [x] 5 requests a second, up to 10 at once
+- [ ] 5 requests every 10 seconds
+
+<details><summary>Answer</summary>
+
+The first number is **the steady rate**, the second **how many can come at once**. `lim.Allow()` returns `false` when the client is over.
+</details>
+
+**96.** What should the API respond when `lim.Allow()` is `false`?
+
+- [ ] `403 Forbidden`
+- [ ] `500 Internal Server Error`
+- [ ] `409 Conflict`
+- [x] `429 Too Many Requests`
+
+<details><summary>Answer</summary>
+
+**`429` means "slow down"**: the request was fine, there were just too many. `403` would mean the client may never do it.
+</details>
+
+### gRPC
+
+**97.** Where do the Go types for a gRPC service come from?
+
+- [ ] You write them by hand
+- [ ] From the database schema
+- [x] A tool generates them from the `.proto` file
+- [ ] From the JSON the service sends
+
+<details><summary>Answer</summary>
+
+The `.proto` file describes `Notifier` and its messages; **the generated package (`pb`) has the Go types and interface**. Like sqlc generating Go from SQL.
+</details>
+
+**98.** In `string user_id = 1;`, what is `1`?
+
+- [ ] The default value
+- [ ] The maximum length
+- [ ] The number of user IDs allowed
+- [x] The field's number, used to identify it on the wire
+
+<details><summary>Answer</summary>
+
+gRPC sends **numbers instead of field names**, which keeps messages small. Never reuse a number once a field has had it.
+</details>
+
+## Building and deploying
+
+### `go build`
+
+**99.** What does `go build -o kanban .` produce?
+
+- [x] One file that runs the API, with no Go needed on the server
+- [ ] A folder of `.go` files
+- [ ] A Docker image
+- [ ] A zip of the source
+
+<details><summary>Answer</summary>
+
+**Everything is inside the one file**, including the migrations from `//go:embed`. Copy it to a server and run `./kanban`.
+</details>
+
+**100.** What does `GOOS=linux` do in `GOOS=linux go build`?
+
+- [ ] Runs the build on a Linux server
+- [ ] Makes the build faster
+- [x] Builds a program for Linux, even on a Mac
+- [ ] Installs Linux in Docker
+
+<details><summary>Answer</summary>
+
+Servers and Docker images are usually Linux. **`GOOS` picks the target operating system**, so you can build it from your Mac.
 </details>

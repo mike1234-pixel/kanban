@@ -22,10 +22,13 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Struct tags](#struct-tags)
   - [Anonymous structs](#anonymous-structs)
   - [Embedding](#embedding)
+  - [Replacing an embedded method](#replacing-an-embedded-method)
   - [Pointers](#pointers)
   - [Arrays](#arrays)
   - [Slices](#slices)
   - [Maps](#maps)
+  - [Sets: `map[K]struct{}`](#sets-mapkstruct)
+  - [Slices as a queue](#slices-as-a-queue)
   - [Choosing a data structure](#choosing-a-data-structure)
   - [`any`](#any)
   - [Type assertions](#type-assertions)
@@ -41,10 +44,26 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Sentinel errors](#sentinel-errors)
   - [Wrapping](#wrapping)
 - [Testing](#testing)
+  - [Table-driven tests](#table-driven-tests)
+  - [`httptest.NewServer`](#httptestnewserver)
 - [Concurrency](#concurrency)
   - [`go func() { … }()`](#go-func---)
   - [`sync.WaitGroup`](#syncwaitgroup)
   - [`sync.Mutex`](#syncmutex)
+  - [`select`](#select)
+  - [Timers and durations](#timers-and-durations)
+  - [Cancelling with `context`](#cancelling-with-context)
+  - [Graceful shutdown](#graceful-shutdown)
+- [Packages for steps 8–14](#packages-for-steps-814)
+  - [`json.Marshal` and `json.Unmarshal`](#jsonmarshal-and-jsonunmarshal)
+  - [WebSockets: `coder/websocket`](#websockets-coderwebsocket)
+  - [`log/slog`](#logslog)
+  - [Redis: `go-redis`](#redis-go-redis)
+  - [Metrics: Prometheus client](#metrics-prometheus-client)
+  - [Rate limiting: `x/time/rate`](#rate-limiting-xtimerate)
+  - [gRPC](#grpc)
+- [Building and deploying](#building-and-deploying)
+  - [`go build`](#go-build)
 
 ## Basics
 
@@ -246,6 +265,25 @@ var payload struct {
 - Use the full form when both structs have a field with the same name: the short form then means the outer struct's field.
 - Embedding is not inheritance: `payload` *contains* a `User` (`payload.User`); it isn't one.
 
+### Replacing an embedded method
+
+A struct can embed a type and write its own version of one of that type's methods. Calls to that method use the new version; every other method still goes to the embedded value. Used in step 11, to record each response's status code.
+
+```go
+type statusRecorder struct {
+	http.ResponseWriter       // embedded: Header and Write still work
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code                      // remember the code
+	r.ResponseWriter.WriteHeader(code)   // then call the original
+}
+```
+
+- Logging middleware passes a `*statusRecorder` to the handler instead of the real `w`. Afterwards it reads `rec.status` to log it.
+- `statusRecorder` still satisfies `http.ResponseWriter`, because the embedded value provides the other methods.
+
 ### Pointers
 
 A pointer is a variable that holds **where** another value is stored (its address), not the value itself.
@@ -349,6 +387,40 @@ len(ages)                      // 1: the number of keys
 - Writing to a `nil` map panics, so create it with `make` or a literal (`map[string]int{}`).
 - `for key, value := range m` loops over a map, but **in a random order** that changes from run to run. If the order matters, collect the keys into a slice and sort it.
 - Like a slice, a map refers to its data: assigning it or passing it to a function shares the same map, not a copy.
+
+### Sets: `map[K]struct{}`
+
+Go has no set type. A map with empty values is used instead. Used in step 8: the hub's set of connected clients.
+
+```go
+clients := make(map[*Client]struct{})
+
+clients[c] = struct{}{}   // add c
+delete(clients, c)        // remove c
+_, ok := clients[c]       // ok is true if c is in the set
+for c := range clients {  // every client
+	// ...
+}
+```
+
+- `struct{}` is a struct with no fields. It takes no memory; only the keys matter.
+- `map[*Client]bool` also works. `struct{}` makes it clear the value means nothing.
+
+### Slices as a queue
+
+A **queue** is first in, first out: items leave in the order they arrived. A slice can be one. Used in step 9.
+
+```go
+queue := []string{}
+queue = append(queue, "email ada")   // add at the back
+queue = append(queue, "email bo")
+
+next := queue[0]                     // "email ada": the first one added
+queue = queue[1:]                    // remove it from the front
+```
+
+- Check `len(queue) > 0` first: `queue[0]` on an empty slice panics.
+- A slice isn't safe for several goroutines at once. Step 9 uses a buffered channel instead, which is a queue that is safe for goroutines.
 
 ### Choosing a data structure
 
@@ -538,6 +610,42 @@ func TestCreateUser(t *testing.T) {
 - `t.Skip("reason")` skips a test, e.g. the store tests when there's no database.
 - `go test -race ./...` adds the race detector: it fails the test if goroutines touch the same memory without protection.
 
+### Table-driven tests
+
+One test runs the same check over a list of cases. Each case is a struct in a slice. Used in step 12.
+
+```go
+tests := []struct {
+	name string
+	role string
+	want int
+}{
+	{"viewer can't edit", "viewer", 403},
+	{"editor can edit", "editor", 200},
+}
+
+for _, tc := range tests {
+	t.Run(tc.name, func(t *testing.T) {
+		// make a request as tc.role, check the status is tc.want
+	})
+}
+```
+
+- Adding a case is one line, not a new test.
+- `t.Run(tc.name, …)` reports each case by name, e.g. `TestUpdateBoard/viewer_can't_edit`.
+
+### `httptest.NewServer`
+
+Starts a real HTTP server on a free port for one test. Used in step 8.
+
+```go
+srv := httptest.NewServer(handler)
+defer srv.Close()
+// connect to srv.URL, e.g. "http://127.0.0.1:54321"
+```
+
+- `httptest.NewRecorder` only records one response. A WebSocket needs a connection that stays open, so its tests need a real server.
+
 ## Concurrency
 
 Used in the concurrency tests (`store/cards_test.go`, `handlers/concurrency_test.go`). Concepts are in `LEARNING.md`, step 5.
@@ -593,3 +701,231 @@ func (s *memCardStore) UpdateCard(…) {
 - Put the mutex next to the data it guards, in the same struct.
 - `defer Unlock()` straight after `Lock()`, so every return unlocks.
 - Its zero value is unlocked and ready. Use a pointer receiver: copying a struct copies its mutex, and the copy doesn't guard anything.
+
+### `select`
+
+Waits on several channels at once and runs the case that is ready first. Used in steps 8 and 9.
+
+```go
+select {
+case msg := <-c.send:   // a message to send to this client
+	// write msg to the WebSocket
+case <-ticker.C:        // time for a heartbeat
+	// send a ping
+case <-ctx.Done():      // the connection is closing
+	return
+}
+```
+
+- If no case is ready, `select` waits.
+- With a `default` case, it doesn't wait. Step 8 uses this so one slow client can't hold up the others:
+
+  ```go
+  select {
+  case c.send <- msg:   // the client's buffer has room
+  default:              // it's full: disconnect this client
+  }
+  ```
+
+### Timers and durations
+
+The `time` package. Used in step 8 (heartbeats), 10 (cache expiry) and 11 (request timing).
+
+```go
+5 * time.Minute                              // a time.Duration
+
+ticker := time.NewTicker(30 * time.Second)
+defer ticker.Stop()
+<-ticker.C                                   // receives a value every 30 seconds
+
+start := time.Now()
+// ... handle the request ...
+time.Since(start)                            // how long it took, e.g. 12.4ms
+```
+
+- `ticker.C` is a channel, so it can be a case in a `select`.
+- Call `ticker.Stop()` when done, or it keeps running.
+
+### Cancelling with `context`
+
+A context can be cancelled, by hand or after a time limit. Everything using it then stops. Used in steps 8, 9 and 14.
+
+```go
+ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+defer cancel()
+// calls given ctx stop after 2 seconds
+
+ctx, cancel := context.WithCancel(context.Background())
+cancel()                  // stop everything using ctx now
+
+<-ctx.Done()              // receives once ctx is cancelled or times out
+```
+
+- Always `defer cancel()`, even when the timeout will end it.
+- `ctx.Err()` says why it ended: `context.Canceled` or `context.DeadlineExceeded`.
+
+### Graceful shutdown
+
+On stop, finish the requests and jobs already running, then exit. Used in step 9 (don't lose queued jobs) and step 13 (a deploy stops the old server with the signal `SIGTERM`).
+
+```go
+ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+defer stop()
+
+srv := &http.Server{Addr: ":8080", Handler: mux}
+go srv.ListenAndServe()
+
+<-ctx.Done()   // waits for Ctrl+C or SIGTERM
+
+shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+srv.Shutdown(shutdownCtx)   // refuse new requests, wait for current ones (up to 10s)
+```
+
+- `signal.NotifyContext` gives a context that is cancelled when the program gets one of those signals.
+- After `Shutdown`, step 9 closes the jobs channel and waits for the workers with a `WaitGroup`.
+
+## Packages for steps 8–14
+
+The packages later steps use, and the few calls each needs.
+
+### `json.Marshal` and `json.Unmarshal`
+
+Turn a value into JSON bytes, and back. Used in step 8 (messages sent to many clients) and step 10 (values stored in Redis).
+
+```go
+data, err := json.Marshal(card)    // struct → []byte
+
+var c models.Card
+err = json.Unmarshal(data, &c)     // []byte → struct (pass a pointer)
+```
+
+- `json.NewEncoder(w).Encode` writes straight to a response. `Marshal` gives you the bytes to keep or send several times.
+
+### WebSockets: `coder/websocket`
+
+The standard library has no WebSocket server, so step 8 uses `github.com/coder/websocket`.
+
+```go
+conn, err := websocket.Accept(w, r, nil)   // turn the HTTP request into a WebSocket
+defer conn.CloseNow()
+
+_, data, err := conn.Read(ctx)                   // wait for a message from the browser
+err = conn.Write(ctx, websocket.MessageText, data) // send one
+err = conn.Ping(ctx)                             // heartbeat: errors if the browser is gone
+conn.Close(websocket.StatusNormalClosure, "")    // close cleanly
+```
+
+- Every call takes a `ctx`, so a timeout or cancel stops it.
+- `Read` and `Write` return an error once the connection is gone. That's the signal to remove the client from the hub.
+
+### `log/slog`
+
+Structured logging: each log line is a message plus key–value pairs. Used in step 11.
+
+```go
+logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
+logger.Info("request", "method", "GET", "path", "/boards", "status", 200, "ms", 12)
+// {"time":"…","level":"INFO","msg":"request","method":"GET","path":"/boards","status":200,"ms":12}
+
+reqLogger := logger.With("request_id", id)   // adds request_id to every line it logs
+```
+
+- Levels: `Debug`, `Info`, `Warn`, `Error`.
+- JSON lines can be searched by field, e.g. every line with `status` 500.
+
+### Redis: `go-redis`
+
+Step 10 uses `github.com/redis/go-redis/v9`.
+
+```go
+rdb := redis.NewClient(&redis.Options{Addr: "localhost:6379"})
+
+err := rdb.Set(ctx, "board:b1", data, 5*time.Minute).Err()   // store, expire after 5 min
+val, err := rdb.Get(ctx, "board:b1").Result()                 // read
+if errors.Is(err, redis.Nil) {
+	// not in the cache: read from Postgres
+}
+rdb.Del(ctx, "board:b1")                                      // remove
+```
+
+- `redis.Nil` is a sentinel error meaning "no such key". It's a cache miss, not a failure.
+
+### Metrics: Prometheus client
+
+Step 11 uses `github.com/prometheus/client_golang`. A metric is a number the server keeps and shows at `GET /metrics`.
+
+```go
+var requests = prometheus.NewCounterVec(
+	prometheus.CounterOpts{Name: "http_requests_total"},
+	[]string{"path", "status"},
+)
+
+prometheus.MustRegister(requests)
+requests.WithLabelValues("/boards", "200").Inc()   // add 1
+mux.Handle("GET /metrics", promhttp.Handler())
+```
+
+- **Counter:** only goes up (requests served). **Histogram:** records values like request durations, so you can see how many were slow.
+
+### Rate limiting: `x/time/rate`
+
+Step 14 uses `golang.org/x/time/rate` to limit how often each client can call the API.
+
+```go
+lim := rate.NewLimiter(5, 10)   // 5 requests a second, up to 10 at once
+
+if !lim.Allow() {
+	// too many: respond 429 Too Many Requests
+}
+```
+
+- One limiter per client, kept in a map guarded by a `sync.Mutex`.
+
+### gRPC
+
+Step 14 calls a separate service over gRPC. You describe the service in a `.proto` file, and a tool generates the Go code.
+
+```proto
+service Notifier {
+  rpc Send(SendRequest) returns (SendReply);
+}
+message SendRequest {
+  string user_id = 1;   // 1 is the field's number on the wire, not its value
+  string text = 2;
+}
+message SendReply {}
+```
+
+```go
+// server: implement the generated interface
+type server struct{ pb.UnimplementedNotifierServer }
+
+func (s *server) Send(ctx context.Context, req *pb.SendRequest) (*pb.SendReply, error) {
+	// send the notification for req.UserId
+	return &pb.SendReply{}, nil
+}
+
+// client: call it like a normal Go function
+client := pb.NewNotifierClient(conn)
+_, err := client.Send(ctx, &pb.SendRequest{UserId: "u1", Text: "Ada moved a card"})
+```
+
+- `pb` is the generated package. Its types and methods come from the `.proto` file.
+- Embedding `UnimplementedNotifierServer` makes `server` satisfy the interface even before every method is written.
+
+## Building and deploying
+
+### `go build`
+
+Compiles the program into one file. Used in step 13.
+
+```sh
+go build -o kanban .                            # makes ./kanban
+CGO_ENABLED=0 GOOS=linux go build -o kanban .   # a Linux build, from a Mac
+```
+
+- The file contains everything, including the embedded migrations. The server doesn't need Go installed.
+- `GOOS=linux` builds for another operating system. `CGO_ENABLED=0` builds without C code, so it runs in a very small Docker image.
+- Settings come from environment variables: `os.Getenv("PORT")` returns `""` when it isn't set, as `main.go` already does for `DB_USER`.

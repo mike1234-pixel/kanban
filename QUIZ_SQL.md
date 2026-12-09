@@ -102,6 +102,32 @@ Example: Ada in London creates a card at 09:00. Bo in New York sees **04:00 his 
 Plain `TIMESTAMP` would store "09:00" with no zone, and Bo couldn't tell when it really happened.
 </details>
 
+### `JSONB`
+
+**42.** Why does `audit_events.data` use `JSONB`?
+
+- [ ] JSON is faster than normal columns
+- [ ] Postgres needs it for `TIMESTAMPTZ`
+- [x] Each kind of event has different details
+- [ ] To sort events by time
+
+<details><summary>Answer</summary>
+
+`card.moved` stores `{"card_id", "to_column"}`; `member.added` stores something else. **One `JSONB` column holds both**, without a column for every possible detail.
+</details>
+
+**43.** What does `data->>'to_column'` return?
+
+- [x] The `to_column` field as text, e.g. `'Done'`
+- [ ] Every row whose `data` has `to_column`
+- [ ] The whole JSON
+- [ ] An error if the field is a string
+
+<details><summary>Answer</summary>
+
+**`->>` reads one field as text.** Fields you filter or join on often belong in normal columns instead.
+</details>
+
 ### Constraints
 
 **4.** What two rules does `PRIMARY KEY` combine, and what does it come with?
@@ -396,6 +422,58 @@ Calling it in each `INSERT` would give Ada **two different ids**: w1 in `workspa
 After `00003`, `boards` had `count(*)` = 4 but **`count(workspace_id)` = 0**, because every `workspace_id` was still `NULL`. After the backfill, both were 4.
 </details>
 
+### `NULL` and `IS NULL`
+
+**44.** Which finds unread notifications?
+
+- [ ] `WHERE read_at = NULL`
+- [ ] `WHERE read_at = ''`
+- [ ] `WHERE read_at = 0`
+- [x] `WHERE read_at IS NULL`
+
+<details><summary>Answer</summary>
+
+**`= NULL` never matches anything**, not even rows that are `NULL`. Always write `IS NULL` or `IS NOT NULL`.
+</details>
+
+**45.** What does `NULL` mean in `read_at`?
+
+- [ ] An error happened
+- [x] No value: the notification hasn't been read
+- [ ] The time 00:00
+- [ ] The row is being deleted
+
+<details><summary>Answer</summary>
+
+`read_at` stays **`NULL` until the user reads it**; then `SET read_at = NOW()` gives it a time.
+</details>
+
+### `LIMIT` and `OFFSET`
+
+**46.** With 20 rows a page, what returns page 3?
+
+- [ ] `LIMIT 3 OFFSET 20`
+- [ ] `LIMIT 20 OFFSET 60`
+- [x] `LIMIT 20 OFFSET 40`
+- [ ] `LIMIT 60`
+
+<details><summary>Answer</summary>
+
+**`OFFSET` = `(page - 1) * 20`**: skip pages 1 and 2 (40 rows), then return the next 20.
+</details>
+
+**47.** Why must `LIMIT` and `OFFSET` come with `ORDER BY`?
+
+- [ ] Postgres refuses them otherwise
+- [ ] `ORDER BY` makes them faster
+- [ ] `OFFSET` counts from the last row otherwise
+- [x] Without it the row order isn't fixed, so pages can overlap or skip rows
+
+<details><summary>Answer</summary>
+
+Each query could return rows in a different order. **`ORDER BY created_at DESC` fixes the order**, so page 2 really follows page 1.
+</details>
+
 ## Performance
 
 ### Indexes
@@ -621,4 +699,32 @@ Ada's transaction locks both owner rows, sees 2, demotes Bo and commits. Bo's tr
 Example: Ada read version 4, but Bo saved first, so the row is at version 5. **`version = 4` matches nothing**, `RowsAffected()` is 0, and Ada gets `409`.
 
 If nobody saved in between, it matches, and `SET version = version + 1` makes it 5.
+</details>
+
+## Access
+
+### Roles and `GRANT`
+
+**48.** What can a newly created role do?
+
+- [ ] Everything the creator can
+- [ ] Read every table
+- [ ] Read and write its own tables
+- [x] Nothing, until it's given rights with `GRANT`
+
+<details><summary>Answer</summary>
+
+A role starts with no rights. **`GRANT SELECT ON ALL TABLES …`** lets `mcp_reader` read, and nothing more.
+</details>
+
+**49.** The MCP server connects as `mcp_reader`, which only has `SELECT`. What happens if it runs `DROP TABLE cards`?
+
+- [ ] It works, because it's connected
+- [ ] It asks for a password
+- [x] It fails with `permission denied`
+- [ ] It drops only the rows it can read
+
+<details><summary>Answer</summary>
+
+**The database refuses it**, whatever the agent was told. That's least privilege: the rule is enforced by Postgres, not by a prompt.
 </details>
