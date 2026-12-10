@@ -2396,16 +2396,16 @@ A skill **tells the agent how to do a task** (e.g. the `QUIZ.md` format). To act
 **Write it once, use it in any MCP client.** A Postgres MCP server offers a `query` tool; Claude Code connects to it and can run `SELECT count(*) FROM cards` itself.
 </details>
 
-**160.** Which design pattern is an MCP server?
+**160.** The model calls the Postgres MCP server's `query` tool. Who runs the SQL against Postgres?
 
-- [ ] Observer
-- [ ] Repository
-- [ ] Orchestrator–worker
-- [x] Adapter
+- [ ] The model
+- [ ] Claude Code
+- [x] The MCP server
+- [ ] Postgres runs it on its own when the model asks
 
 <details><summary>Answer</summary>
 
-It **adapts one system (Postgres, GitHub) to a standard interface** every client understands, like `querier` lets `*sql.DB` and `*sql.Tx` be used the same way.
+The model only asks for `query` with `SELECT count(*) FROM cards`. Claude Code passes the request on, and **the MCP server connects to Postgres, runs it and returns `42`**.
 </details>
 
 ### Prompt injection and agent security

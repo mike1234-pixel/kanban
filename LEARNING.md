@@ -1150,12 +1150,18 @@ A **skill** is a folder of instructions (a `SKILL.md`, maybe scripts) that the a
 
 ### MCP
 
-**MCP (Model Context Protocol)** is an open standard for plugging tools and data into an agent. An **MCP server** offers tools; the agent (the **MCP client**) connects and can call them.
+An **MCP server** is a small program that gives an agent extra tools. Claude Code's built-in tools (`Read`, `Edit`, `Bash`) can't query Postgres; a Postgres MCP server adds a tool that can.
 
-- Write a server once; it works in any app that speaks MCP (Claude Code, Claude Desktop, other editors).
-- Example for this project: a **read-only Postgres MCP server**. It offers a tool like `query`, so the agent can run `SELECT count(*) FROM cards` itself instead of asking me to.
-- The server runs on my machine (or remotely) and holds the connection; the model only sees the tool's name, description and results.
-- 🧩 **Pattern: adapter.** The MCP server adapts Postgres (or GitHub, or Slack) to one standard interface, like `querier` lets `*sql.DB` and `*sql.Tx` be used the same way.
+1. I add the server to Claude Code's settings: the command that starts it, and the database connection.
+2. Claude Code starts it and asks which tools it has. It answers: `query`, "runs an SQL query", input `sql`.
+3. `query` now appears in the model's tool list, next to `Read` and `Bash`.
+4. I ask "how many cards are there?" The model calls `query` with `SELECT count(*) FROM cards`.
+5. Claude Code passes that to the MCP server. **The server runs it against Postgres** and sends back `42`.
+6. The model answers "42".
+
+- **MCP (Model Context Protocol)** is the agreed format for steps 2 and 5: how an app asks a server for its tools, and how it calls them.
+- Because the format is standard, the same server also works in Claude Desktop and other editors that support MCP.
+- The model never connects to Postgres. It only sees the tool's name, description and results.
 
 ### Prompt injection and agent security
 
@@ -1169,6 +1175,8 @@ A **skill** is a folder of instructions (a `SKILL.md`, maybe scripts) that the a
 ### Models, cost and effort
 
 You pay per **token** (a word or part of a word), separately for **input** (what the model reads) and **output** (what it writes). Output costs more.
+
+- **API vs Pro plan:** the prices below are for the API, where an app pays for every token. On the Pro plan I pay a fixed monthly price instead, and tokens use up my **usage allowance**. When it runs out, I wait for it to reset. The same things use it up faster: long conversations, big file reads, bigger models, several agents at once.
 
 - **Bigger models** reason better but cost more and are slower. Prices per million tokens (Dec 2026), input / output:
   - Opus 5.5: $4 / $20.
@@ -1189,9 +1197,14 @@ Designing an agent's loop on purpose: what it checks each time round, and when i
 
 ### Evals
 
-An **eval** is a fixed set of test cases for a prompt or skill, with a way to grade the output. Run it before and after a change to see whether the change helped.
+An **eval** tells you whether a change to a prompt or skill made it better. Trying it once isn't enough: the output is a bit different every time, so one good result could be luck.
 
-- The same idea as `go test`, but for prompts. Without one, "it looks better" rests on one or two tries.
-- Example: 10 requests to the quiz skill ("add a question on `FOR UPDATE`"…). A script checks each output: four options, exactly one `- [x]`, a `<details>` answer. Score: 7/10 before a change, 10/10 after.
-- **Model output varies between runs**, so run each case more than once and compare scores, not single answers.
-- Grade with code where possible (format, does it compile); use a person or another model to judge quality.
+1. **Write a fixed list of requests**, e.g. 10: "add a quiz question on `FOR UPDATE`", "add one on `JSONB`"…
+2. **Write the checks each answer must pass:** four options, exactly one `- [x]`, a `<details>` answer.
+3. **Run all 10 with the current skill** and count the passes: 7 of 10.
+4. **Change the skill.**
+5. **Run the same 10 again, with the same checks:** 10 of 10. The change helped.
+
+- **Same requests and same checks** before and after, so the two scores can be compared.
+- It's `go test`, but for a prompt instead of Go code.
+- Check with code where possible (format, does it compile); use a person or another model to judge quality.
