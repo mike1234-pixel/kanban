@@ -1150,17 +1150,17 @@ A **skill** is a folder of instructions (a `SKILL.md`, maybe scripts) that the a
 
 ### MCP
 
-An **MCP server** is a small program that gives an agent extra tools. Claude Code's built-in tools (`Read`, `Edit`, `Bash`) can't query Postgres; a Postgres MCP server adds a tool that can.
+An **MCP server** gives an agent extra tools. Claude Code's built-in tools (`Read`, `Edit`, `Bash`) can't query Postgres; a Postgres MCP server adds a tool that can.
 
-1. I add the server to Claude Code's settings: the command that starts it, and the database connection.
-2. Claude Code starts it and asks which tools it has. It answers: `query`, "runs an SQL query", input `sql`.
-3. `query` now appears in the model's tool list, next to `Read` and `Bash`.
-4. I ask "how many cards are there?" The model calls `query` with `SELECT count(*) FROM cards`.
-5. Claude Code passes that to the MCP server. **The server runs it against Postgres** and sends back `42`.
-6. The model answers "42".
+1. I add the MCP server to Claude Code's settings: the command that starts it, and the database connection.
+2. Claude Code starts the MCP server and asks which tools it has. It answers: `execute_sql`, "Execute a read-only SQL query", input `sql`.
+3. `execute_sql` now appears in the model's tool list, next to `Read` and `Bash`.
+4. I ask "how many cards are there?" The model calls `execute_sql` with `SELECT count(*) FROM cards`.
+5. Claude Code passes that to the MCP server. **The MCP server runs it against Postgres** and sends back `3`.
+6. The model answers "3".
 
-- **MCP (Model Context Protocol)** is the agreed format for steps 2 and 5: how an app asks a server for its tools, and how it calls them.
-- Because the format is standard, the same server also works in Claude Desktop and other editors that support MCP.
+- **MCP (Model Context Protocol)** is the agreed format for steps 2 and 5: how an app asks an MCP server for its tools, and how it calls them.
+- Because the format is standard, the same MCP server also works in Claude Desktop and other editors that support MCP.
 - The model never connects to Postgres. It only sees the tool's name, description and results.
 
 ### Prompt injection and agent security

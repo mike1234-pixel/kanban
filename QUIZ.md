@@ -2393,10 +2393,10 @@ A skill **tells the agent how to do a task** (e.g. the `QUIZ.md` format). To act
 
 <details><summary>Answer</summary>
 
-**Write it once, use it in any MCP client.** A Postgres MCP server offers a `query` tool; Claude Code connects to it and can run `SELECT count(*) FROM cards` itself.
+**Write it once, use it in any MCP client.** A Postgres MCP server offers a `execute_sql` tool; Claude Code connects to it and can run `SELECT count(*) FROM cards` itself.
 </details>
 
-**160.** The model calls the Postgres MCP server's `query` tool. Who runs the SQL against Postgres?
+**160.** The model calls the Postgres MCP server's `execute_sql` tool. Who runs the SQL against Postgres?
 
 - [ ] The model
 - [ ] Claude Code
@@ -2405,7 +2405,7 @@ A skill **tells the agent how to do a task** (e.g. the `QUIZ.md` format). To act
 
 <details><summary>Answer</summary>
 
-The model only asks for `query` with `SELECT count(*) FROM cards`. Claude Code passes the request on, and **the MCP server connects to Postgres, runs it and returns `42`**.
+The model only asks for `execute_sql` with `SELECT count(*) FROM cards`. Claude Code passes the request on, and **the MCP server connects to Postgres, runs it and returns `3`**.
 </details>
 
 ### Prompt injection and agent security
