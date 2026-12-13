@@ -90,6 +90,20 @@ It doesn't run anything: `goose.Up` does that, reading the files from `migration
 `go tool` runs the version in `go.mod`. Plain `sqlc generate` would need a **global install**, and that version could differ from the project's (the machine here doesn't have one: `sqlc not found`).
 </details>
 
+### `go vet`
+
+**101.** What does `go vet` find that the compiler doesn't?
+
+- [ ] Syntax errors, like a missing `}`
+- [ ] Tests that fail
+- [x] Code that compiles but is probably a bug
+- [ ] Packages missing from `go.mod`
+
+<details><summary>Answer</summary>
+
+`fmt.Printf("%d", "not a number")` **compiles, but `%d` expects a number**. `go vet` reports it; the compiler doesn't. The project's hook runs it after every Go edit.
+</details>
+
 ### Exported vs unexported
 
 **3.** What makes a name visible outside its package?

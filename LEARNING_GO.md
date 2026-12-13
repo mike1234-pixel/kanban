@@ -8,6 +8,7 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Packages and imports](#packages-and-imports)
   - [`//go:embed`](#goembed)
   - [Tools in `go.mod`](#tools-in-gomod)
+  - [`go vet`](#go-vet)
   - [Exported vs unexported](#exported-vs-unexported)
   - [Variables: `:=` vs `var`](#variables--vs-var)
   - [Zero values](#zero-values)
@@ -107,6 +108,18 @@ go tool sqlc generate                                    # runs that exact versi
 
 - Everyone gets the same version, with no global install.
 - It's only for development: the API binary doesn't include it.
+
+### `go vet`
+
+Checks Go code for likely bugs that still compile. The hook in `.claude/hooks/go-vet.sh` runs it after every Go edit.
+
+```sh
+go vet ./...
+# internal/models/vetcheck.go:5:31: fmt.Printf format %d has arg "not a number" of wrong type string
+```
+
+- The compiler accepts `fmt.Printf("%d", "not a number")`; `go vet` reports it.
+- It also catches things like a copied `sync.Mutex`.
 
 ### Exported vs unexported
 
