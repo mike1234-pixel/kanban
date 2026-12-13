@@ -27,6 +27,8 @@ Work through these in order. Don't add several at once.
 
 **AI tooling** (about a week, after step 7, not a backend step): **context and context engineering** (the context window, what fills it, compaction, why subagents start empty and why briefs and CLAUDE.md matter), **tool use** (how a model asks the harness to run a tool and gets the result back), the **harness** (what Claude Code controls around the model: tools, permissions, hooks, context), **skills** (packaged instructions loaded when a task matches), **MCP** (the standard way to plug tools and data into an agent), **prompt injection and agent security** (instructions hidden in text an agent reads; least-privilege access, secrets, permission prompts), **models, cost and effort** (bigger vs smaller models, tokens as cost, how much reasoning to spend), **loop engineering** (designing an agent's loop: checks, stop conditions, `/loop`), and **evals** in brief (fixed test cases to tell whether a prompt or skill change helped). Exercises on this project: a hook that runs `go vet` after Go edits, a project skill (e.g. "add a quiz entry"), and a read-only Postgres MCP server for the kanban database.
 
+**Hands-on: write an endpoint** (a few days, after AI tooling, not a backend step): I write the Go myself, to get a feel for the language, and Claude reviews it and points out problems without fixing them. Exercise: `GET /cards/{id}/movements`, a card's move history from `card_movements`, following the existing patterns: model → `Store` method → store query (`requireCardRole`, viewer) → handler → route → fake store and test. Read-only, using only Go and SQL already revised.
+
 ## Schedule
 
 Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary, so dates will shift; April is buffer.
@@ -41,6 +43,7 @@ Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary
 | 7 – 13 Dec           | Side quest: multi-agent AI workflows ✅          |
 | 14 Dec – 3 Jan 2027  | 7. Collaboration (3 weeks, includes holidays) ✅ |
 | Early Jan (1 week)   | Side quest: AI tooling                           |
+| Early Jan (few days) | Side quest: hands-on endpoint                    |
 | 4 – 17 Jan           | 8. WebSockets                                    |
 | 18 – 31 Jan          | 9. Background workers                            |
 | 1 – 14 Feb           | 10. Caching / Redis                              |
