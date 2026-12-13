@@ -144,9 +144,12 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 
 <!-- Update this as you progress -->
 
-Working on: step 7 (collaboration). Implementation is done (8 Dec); next I revise the new Go/SQL entries (`LEARNING_SQL` `ALTER TABLE`, `count(*)`, `FOR UPDATE` bullets, quiz 34–41; `LEARNING_GO` `switch`, small interfaces, quiz 63–66) and try sharing in the frontend. Steps 1–6 are complete.
+Working on: side quest "Hands-on: write an endpoint" (`GET /cards/{id}/movements`, see `ROADMAP.md`). I write the Go myself; review it and point out problems, but don't fix them. Steps 1–7 are complete, and so is the AI tooling side quest. Step 8 (WebSockets) comes after.
 
-- After step 7: side quest on AI tooling (context engineering, tool use, harness, skills, MCP, prompt injection and security, models and cost, loop engineering, evals), about a week in early January. Its entries and quiz get written when it starts.
+- Done: side quest on AI tooling (`LEARNING.md` and quiz 151–169), 9–13 Dec.
+  - Hook: `.claude/settings.json` runs `.claude/hooks/go-vet.sh` after every `Edit`/`Write`; for `.go` files it runs `go vet ./...` and shows problems (exit 2).
+  - Skill: `.claude/skills/add-quiz-entry/SKILL.md` holds the quiz format; use it when writing quiz questions.
+  - MCP server: Postgres MCP Pro (`crystaldba/postgres-mcp:0.3.0`, Docker, restricted mode), registered in local settings (`~/.claude.json`), connecting as the read-only `mcp_reader` (created by `backend/scripts/create-mcp-reader.sh`; password `MCP_DB_PASSWORD` in `.env`; no `sessions`, no `password_hash`). Use its `execute_sql` tool to read data. New tables need their own `GRANT SELECT`.
 
 - Done (before step 7): side quest on multi-agent AI workflows, 7–13 Dec (`ROADMAP.md`, `LEARNING.md` and quiz 119–130). Agents only touch `frontend/`, use existing endpoints, and work on their own branches in git worktrees; nothing merges to `main` without my say-so.
   - Done (first run, 2 Dec): planner → 3 parallel builders (accessibility, search, dark mode) → reviewer → fixes → merged to `main`. Then one agent added a System/Light/Dark theme switcher.

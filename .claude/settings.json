@@ -1,4 +1,13 @@
 {
+  "permissions": {
+    "allow": [
+      "mcp__postgres__execute_sql"
+    ],
+    "ask": [
+      "Bash(docker exec:*)",
+      "Bash(psql:*)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
