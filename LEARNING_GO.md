@@ -44,6 +44,7 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Errors are values](#errors-are-values)
   - [Sentinel errors](#sentinel-errors)
   - [Wrapping](#wrapping)
+  - [`errors.As`](#errorsas)
 - [Testing](#testing)
   - [Table-driven tests](#table-driven-tests)
   - [`httptest.NewServer`](#httptestnewserver)
@@ -222,7 +223,7 @@ case err != nil:
 }
 ```
 
-- Unlike TypeScript's `switch`, there's no fall-through, so no `break`.
+- In TypeScript, once a case matches, the code keeps running into the next cases until it reaches a `break`. That's called **fall-through**. Go has no fall-through: only the matching case runs, so there's no `break` to write.
 
 ### Type conversion
 
@@ -403,35 +404,77 @@ len(ages)                      // 1: the number of keys
 
 ### Sets: `map[K]struct{}`
 
-Go has no set type. A map with empty values is used instead. Used in step 8: the hub's set of connected clients.
+A **set** is a list of unique things, where all you ask is "is this in it?". In TypeScript you'd use `Set`:
+
+```ts
+const clients = new Set<string>()
+clients.add("ada")
+clients.has("ada")   // true
+```
+
+Go has no `Set`, so you use a map and only care about its **keys**. The easiest version to read uses `bool` values:
 
 ```go
-clients := make(map[*Client]struct{})
+clients := make(map[string]bool)  // an empty map: string keys, bool values
 
-clients[c] = struct{}{}   // add c
-delete(clients, c)        // remove c
-_, ok := clients[c]       // ok is true if c is in the set
-for c := range clients {  // every client
+clients["ada"] = true             // add ada
+delete(clients, "ada")            // remove ada
+```
+
+The keys are the set. The `true` is only there because a map must have a value for every key.
+
+The usual Go version swaps `true` for an **empty value**, because the value is never used:
+
+```go
+clients := make(map[string]struct{})
+
+clients["ada"] = struct{}{}       // add ada
+```
+
+`struct{}{}` is two parts:
+
+- `struct{}` is the **type**: a struct with no fields. It uses no memory.
+- The last `{}` **creates one**, just as `Card{}` creates a `Card`.
+
+To check whether something is in the set:
+
+```go
+_, ok := clients["ada"]           // ok is true if "ada" is a key
+```
+
+A map lookup gives back two things: the value and whether the key was found. `_` ignores the value, since it's empty.
+
+To go through everything in the set:
+
+```go
+for name := range clients {       // name is each key
 	// ...
 }
 ```
 
-- `struct{}` is a struct with no fields. It takes no memory; only the keys matter.
-- `map[*Client]bool` also works. `struct{}` makes it clear the value means nothing.
+Used in step 8: the hub's set of connected clients. There the keys are `*Client` (a pointer to a connected browser) instead of strings: `map[*Client]struct{}`. The rest is the same.
 
 ### Slices as a queue
 
-A **queue** is first in, first out: items leave in the order they arrived. A slice can be one. Used in step 9.
+A **queue** is first in, first out: items leave in the order they arrived. It's for work that should be done in order, oldest first. A slice can be one. Used in step 9.
+
+For example, Ada and then Bo sign up, and each needs a welcome email:
 
 ```go
 queue := []string{}
 queue = append(queue, "email ada")   // add at the back
-queue = append(queue, "email bo")
+queue = append(queue, "email bo")    // queue is now ["email ada", "email bo"]
 
-next := queue[0]                     // "email ada": the first one added
-queue = queue[1:]                    // remove it from the front
+next := queue[0]                     // "email ada"
+queue = queue[1:]                    // queue is now ["email bo"]
+
+send(next)                           // send Ada's email
 ```
 
+- `queue[0]` **reads** the first job, but leaves it in the queue.
+- `queue = queue[1:]` **removes** it, so it isn't sent twice.
+- Run those last three lines again and `next` is `"email bo"`.
+- In TypeScript, `queue.shift()` does both steps at once.
 - Check `len(queue) > 0` first: `queue[0]` on an empty slice panics.
 - A slice isn't safe for several goroutines at once. Step 9 uses a buffered channel instead, which is a queue that is safe for goroutines.
 
@@ -500,8 +543,23 @@ A method is a function attached to a type. The receiver goes before the name.
 func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) { ... }
 ```
 
-- **Pointer receiver** (`*UserHandler`): the method works on the original, not a copy. The default choice for structs.
-- **Value receiver** (`testStore`): gets a copy. Fine for small types that aren't changed.
+The receiver is passed in like any other argument, so a struct is **copied** unless you use a pointer (`*`):
+
+```go
+type Counter struct{ n int }
+
+func (c Counter) AddToCopy() { c.n++ }   // value receiver
+func (c *Counter) Add()      { c.n++ }   // pointer receiver
+
+c := Counter{}   // c.n is 0
+
+c.AddToCopy()    // c.n is still 0: only the copy changed
+c.Add()          // c.n is 1: the original changed
+```
+
+- **Pointer receiver** (`*Counter`): the method works on the original. Needed if the method changes a field.
+- **Value receiver** (`Counter`): the method gets a copy. Fine for small types that aren't changed.
+- A pointer is the usual default for structs, even when nothing changes. `UserHandler`'s methods only read `h.Store` and `h.Validate`; the pointer just avoids copying the struct on each call.
 
 ### Functions as values
 
@@ -603,7 +661,33 @@ return nil, fmt.Errorf("failed to ping postgres: %w", err)
 ```
 
 - `errors.Is` sees through wrapping to a specific error **value**.
-- `errors.As` checks if an error is a specific **type** and, if so, puts it in your variable: `var pqErr *pq.Error; errors.As(err, &pqErr)`.
+- `errors.As` gets the real error struct out of an `error`, so you can read its fields (next entry).
+
+### `errors.As`
+
+`errors.As` checks whether an `error` holds a specific type and, if so, puts it in your variable, so you can read its fields.
+
+**Why it's needed:** `error` is an interface with one method, `Error()`, so the message is all you can get from `err`. When an email is already taken, `err` holds a `*pq.Error`, a struct with more in it, such as `Code: "23505"`. But `err.Code` doesn't compile, because `Code` isn't part of the `error` interface.
+
+```go
+var pqErr *pq.Error              // the right type, but empty (nil)
+
+if errors.As(err, &pqErr) {      // does err hold a *pq.Error? If so, fill pqErr
+	fmt.Println(pqErr.Code)      // "23505"
+}
+```
+
+Both variables now hold the same error, but you can do more with `pqErr`:
+
+| Variable | Its type | What you can use |
+| --- | --- | --- |
+| `err` | `error` | `.Error()` only |
+| `pqErr` | `*pq.Error` | `.Code`, `.Message` and the other fields |
+
+- It returns `false` if `err` holds a different error, such as a lost connection. `pqErr` stays `nil`, so only use it inside the `if`.
+- `&pqErr` is a pointer, because `errors.As` has to change your variable.
+- To show an error to a person, printing `err` is enough. Use `errors.As` when the code needs a field to make a decision: `isUniqueViolation` in `store/postgres.go` checks the code, so a taken email gets a `409` instead of a `500`.
+- In TypeScript: `if (err instanceof PostgresError) { err.code }`. Go never changes a variable's type, so it needs the second variable.
 
 ## Testing
 
@@ -667,15 +751,31 @@ Used in the concurrency tests (`store/cards_test.go`, `handlers/concurrency_test
 
 Starts an anonymous function in a new goroutine. The `()` at the end calls it.
 
+For example, send 10 requests at once and keep each one's status code:
+
 ```go
-go func() {
-	defer wg.Done()
-	codes[i] = response.Code
-}()
+codes := make([]int, 10)          // 10 empty slots, one per request
+var wg sync.WaitGroup
+
+for i := range 10 {               // i is 0, then 1, ... up to 9
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		response := sendRequest()
+		codes[i] = response.Code  // put this request's status code in slot i
+	}()
+}
+
+wg.Wait()                         // wait for all 10 to finish
 ```
 
-- The line returns straight away; the function runs at the same time as the code after it.
-- It's a closure, so it can use variables from around it (`i`, `codes`). Since Go 1.22, each loop round gets its own `i`.
+- **The loop itself runs in order**: 0, 1, 2 and so on. Each round only **starts** a goroutine, then moves on without waiting for it.
+- **The goroutines run at the same time**, and can finish in any order.
+- **This is faster**, because no request waits for the one before it. If each takes 1 second, all 10 take about 1 second, not 10.
+- In TypeScript: start 10 promises in a loop without `await`, then `await Promise.all(promises)`. `wg.Wait()` does the job of `Promise.all`.
+- The function is a closure, so it can use variables from around it (`i`, `codes`). Each loop round gets its own `i` (since Go 1.22), so goroutine 3 keeps `i = 3` after the loop has moved on.
+- Each goroutine writes to its own slot, so they don't overwrite each other.
+- The real test, `TestUpdateCardConcurrent`, sends each code to a channel instead: `codes <- response.Code`.
 
 ### `sync.WaitGroup`
 

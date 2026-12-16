@@ -1089,6 +1089,36 @@ Example:
 - `var pqErr *pq.Error; errors.As(err, &pqErr)`: is this **a Postgres error**? If so, `pqErr.Code` is now readable.
 </details>
 
+### `errors.As`
+
+**102.** `err` holds a Postgres error. Why doesn't `err.Code` compile?
+
+- [ ] The code is private to the Postgres driver
+- [ ] `err` is a copy, so its fields are empty
+- [x] `err` has type `error`, which only has `Error()`
+- [ ] `Code` has to be read with `fmt.Println`
+
+<details><summary>Answer</summary>
+
+`error` is an interface, so **you can only use what the interface lists**, even though the real `*pq.Error` inside has `Code: "23505"`.
+
+It's the same with `h.Store`: it holds a `*PostgresStore`, but a handler can't write `h.Store.db`.
+</details>
+
+**103.** Why does `errors.As(err, &pqErr)` need the second variable, `pqErr`?
+
+- [x] It has the type that lets you read the error's fields
+- [ ] It keeps a backup in case `err` is overwritten
+- [ ] It stores the message to send to the client
+- [ ] It records whether the check returned true or false
+
+<details><summary>Answer</summary>
+
+Go never changes a variable's type, so `err` stays an `error`. **`pqErr` holds the same error as a `*pq.Error`**, so `pqErr.Code` works.
+
+`isUniqueViolation` uses it to spot `"23505"`, so signing up with `ada@example.com` twice gets a `409`, not a `500`.
+</details>
+
 ## Testing
 
 **55.** How must test files and test functions be named?

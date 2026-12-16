@@ -29,6 +29,8 @@ Work through these in order. Don't add several at once.
 
 **Hands-on: write an endpoint** (a few days, after AI tooling, not a backend step): I write the Go myself, to get a feel for the language, and Claude reviews it and points out problems without fixing them. Exercise: `GET /cards/{id}/movements`, a card's move history from `card_movements`, following the existing patterns: model → `Store` method → store query (`requireCardRole`, viewer) → handler → route → fake store and test. Read-only, using only Go and SQL already revised.
 
+**AI concepts** (2–3 days, after step 10, not a backend step): theory only, in four groups. **Giving a model your data**: embeddings (text turned into numbers, so similar meanings can be found) and RAG (finding relevant data and adding it to the prompt). **How models think**: system one models (answer straight away), reasoning models (work through the problem first) and test-time compute (spending more computing on an answer). **Cost and speed**, in brief: prompt caching (builds on step 10) and distillation (training a small model from a bigger one's answers). **Building with AI**, in brief: guardrails (builds on prompt injection), spec-driven development and multimodal models (images and audio as well as text). Optional exercise: search cards by meaning, so "login broken" finds "Fix auth bug", using embeddings stored in Postgres (`pgvector`) and a free model running on my Mac (no API cost). About 4 small diffs: migration, creating embeddings, search endpoint, and a search box in the frontend (I don't review the frontend diff).
+
 ## Schedule
 
 Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary, so dates will shift; April is buffer.
@@ -47,6 +49,7 @@ Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary
 | 4 – 17 Jan           | 8. WebSockets                                    |
 | 18 – 31 Jan          | 9. Background workers                            |
 | 1 – 14 Feb           | 10. Caching / Redis                              |
+| Mid Feb (2–3 days)   | Side quest: AI concepts                          |
 | 15 – 28 Feb          | 11. Observability                                |
 | 1 – 14 Mar           | 12. Testing                                      |
 | 15 – 28 Mar          | 13. Docker + deployment                          |
