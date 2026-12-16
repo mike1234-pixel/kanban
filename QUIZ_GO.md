@@ -867,7 +867,7 @@ Example: `func (s *PostgresStore) CreateSession(ctx context.Context, tokenHash, 
 
 <details><summary>Answer</summary>
 
-Example: in `func (h *UserHandler) CreateUser(w, r)`, `h` is the receiver. Inside, **`h.store` reaches the handler's store**.
+Example: in `func (h *UserHandler) CreateUser(w, r)`, `h` is the receiver. Inside, **`h.Store` reaches the handler's store**.
 
 It's like `this` in a TypeScript class method, but named and written explicitly.
 </details>
@@ -883,7 +883,7 @@ It's like `this` in a TypeScript class method, but named and written explicitly.
 
 Example: `func (c Counter) Add()` changes **a copy**, so `c.n++` is lost when it returns. `func (c *Counter) Add()` changes **the original**.
 
-Store and handler methods use pointer receivers, so all requests share one store.
+Handler methods use pointer receivers too, even though they don't change anything: it's the usual default for structs, and it avoids copying the struct on each call.
 </details>
 
 ### Functions as values
