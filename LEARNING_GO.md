@@ -779,20 +779,33 @@ wg.Wait()                         // wait for all 10 to finish
 
 ### `sync.WaitGroup`
 
-Waits for a group of goroutines to finish.
+Makes your code **wait until all its goroutines have finished**. Without it, Go carries on without waiting.
+
+It works by counting:
+
+- `wg.Add(1)`: one more goroutine to wait for.
+- `wg.Done()`: one has finished.
+- `wg.Wait()`: stop here until they've all finished.
 
 ```go
-var wg sync.WaitGroup
-wg.Add(1)             // one more goroutine to wait for
-go func() {
-	defer wg.Done()   // this one has finished
-	// ...
+var wg sync.WaitGroup   // create the WaitGroup
+
+wg.Add(1)               // "wait for 1 goroutine"
+
+go func() {             // start that goroutine
+	defer wg.Done()     // when this function ends, say "I've finished"
+	saveCard()          // the work
 }()
-wg.Wait()             // pause until every Add has had a Done
+
+wg.Wait()               // stop here until it has finished
 ```
 
-- Call `Add` before `go`, not inside the goroutine, or `Wait` might run before it's counted.
-- Its zero value is ready to use.
+- **The goroutine** is the `go func() { … }()` part. This example starts one, so `Wait` waits for one.
+- **Why pass 1 to `Add`?** The `WaitGroup` can't see your goroutines, so you tell it how many to wait for. For 3 goroutines, write `wg.Add(3)` once, or `wg.Add(1)` before each one.
+- **`defer`** runs `wg.Done()` when the function ends, so it's written first but runs last, after `saveCard()`.
+- Call `Add` before `go`, not inside the goroutine. Otherwise `Wait` might run before the goroutine is counted, and not wait for it.
+- **Its zero value is ready to use.** The zero value is the default Go gives a variable when you don't set one. For a `WaitGroup`, that's a count of 0, so after `var wg sync.WaitGroup` you can call `wg.Add(1)` straight away, with no setup.
+- In TypeScript, `await Promise.all(...)` does the same job.
 
 ### `sync.Mutex`
 
@@ -813,24 +826,38 @@ func (s *memCardStore) UpdateCard(…) {
 
 - Put the mutex next to the data it guards, in the same struct.
 - `defer Unlock()` straight after `Lock()`, so every return unlocks.
-- Its zero value is unlocked and ready. Use a pointer receiver: copying a struct copies its mutex, and the copy doesn't guard anything.
+- **Its zero value is unlocked and ready to use**: after `var mu sync.Mutex`, you can call `mu.Lock()` straight away, with no setup.
+- **Use a pointer receiver** (`s *memCardStore`), so every goroutine uses the same lock. Without the `*`, each call gets a copy of the struct:
+  - `mu` is **copied**, so each call has its own lock.
+  - `cards` is a map, so it's **shared**: every copy points to the same cards.
+  - The result is separate locks guarding the same cards. Each goroutine locks its own, neither waits, and both can change the same card at once.
 
 ### `select`
 
-Waits on several channels at once and runs the case that is ready first. Used in steps 8 and 9.
+Like a `switch`, but for channels: it waits on several channels at once and runs the case that is ready first. Used in steps 8 and 9.
+
+- `switch` compares a **value** and runs the case that matches.
+- `select` **waits** until one of its channels is ready, and runs that case.
+- A **channel** is how goroutines pass values to each other: `ch <- v` sends a value, `<-ch` receives one.
+
+In step 8, each connected browser has a goroutine that waits for whichever of these happens first:
 
 ```go
 select {
-case msg := <-c.send:   // a message to send to this client
-	// write msg to the WebSocket
-case <-ticker.C:        // time for a heartbeat
-	// send a ping
+case msg := <-c.send:   // there's a message for this browser, e.g. "card moved"
+	// send it to the browser
+case <-ticker.C:        // a timer went off, e.g. every 30 seconds
+	// send a ping, to check the browser is still there
 case <-ctx.Done():      // the connection is closing
 	return
 }
 ```
 
-- If no case is ready, `select` waits.
+- `c.send`, `ticker.C` and `ctx.Done()` are all channels. Something arrives on each one when its event happens.
+- `msg := <-c.send` keeps the value it receives. The other two cases only need to know that something happened.
+- **Why not just `msg := <-c.send`?** That waits for a message and nothing else, so it would miss the timer and the closing connection.
+- It handles **one** event and then finishes, so it usually sits inside a `for` loop.
+- In TypeScript, the closest thing is `Promise.race([...])`.
 - With a `default` case, it doesn't wait. Step 8 uses this so one slow client can't hold up the others:
 
   ```go
