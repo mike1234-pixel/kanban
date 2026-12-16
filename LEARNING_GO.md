@@ -871,20 +871,52 @@ case <-ctx.Done():      // the connection is closing
 
 The `time` package. Used in step 8 (heartbeats), 10 (cache expiry) and 11 (request timing).
 
+**A duration** is a length of time:
+
 ```go
-5 * time.Minute                              // a time.Duration
-
-ticker := time.NewTicker(30 * time.Second)
-defer ticker.Stop()
-<-ticker.C                                   // receives a value every 30 seconds
-
-start := time.Now()
-// ... handle the request ...
-time.Since(start)                            // how long it took, e.g. 12.4ms
+5 * time.Minute
 ```
 
-- `ticker.C` is a channel, so it can be a case in a `select`.
-- Call `ticker.Stop()` when done, or it keeps running.
+**A ticker** sends a value to a channel at a regular interval, so you can do something every 30 seconds, for example.
+
+It's a struct from the `time` package, with the channel in a field called `C` (short for "channel"):
+
+```go
+type Ticker struct {
+	C <-chan Time   // a value arrives here at each tick
+}
+```
+
+Using it to send a ping every 30 seconds:
+
+```go
+ticker := time.NewTicker(30 * time.Second)   // create a ticker that ticks every 30 seconds
+defer ticker.Stop()                          // turn it off when this function ends
+
+for {                                        // repeat for ever
+	<-ticker.C                               // stop here until the next tick arrives
+	sendPing()                               // then send a ping, and go round again
+}
+```
+
+`<-ticker.C` is two parts:
+
+- `ticker.C` **reads the field** `C`, just like `card.Title`. It gives you the channel.
+- `<-` **waits to receive a value** from that channel. It only works on a channel, so `<-ticker` wouldn't compile: `ticker` is a struct.
+
+Also:
+
+- The value that arrives is the current time. It's ignored here, because all that matters is that 30 seconds have passed.
+- Because `ticker.C` is a channel, it can be a case in a `select`. That's how step 8 uses it.
+- In TypeScript: `setInterval(sendPing, 30_000)`, and `ticker.Stop()` is `clearInterval`.
+
+**Measuring how long something took:**
+
+```go
+start := time.Now()
+// ... handle the request ...
+time.Since(start)   // e.g. 12.4ms
+```
 
 ### Cancelling with `context`
 
