@@ -230,3 +230,44 @@ func (s *PostgresStore) DeleteCard(ctx context.Context, id, userID string) (bool
 }
 
 //#endregion
+
+// #region Get Card Movements
+func (s *PostgresStore) GetCardMovements(ctx context.Context, cardID, userID string) ([]models.CardMovement, error) {
+	if err := requireCardRole(ctx, s.db, cardID, userID, "viewer"); err != nil {
+		return nil, err
+	}
+
+	query :=
+		`SELECT mo.id, mo.card_id, mo.from_column_id, mo.to_column_id, mo.moved_at
+		 FROM card_movements mo
+		 WHERE mo.card_id = $1
+		 ORDER BY mo.moved_at`
+
+	rows, err := s.db.QueryContext(ctx, query, cardID)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	cardMovements := []models.CardMovement{}
+
+	for rows.Next() {
+		var m models.CardMovement
+
+		if err := rows.Scan(&m.ID, &m.CardID, &m.FromColumnID, &m.ToColumnID, &m.MovedAt); err != nil {
+			return nil, err
+		}
+
+		cardMovements = append(cardMovements, m)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error during row iteration: %w", err)
+	}
+
+	return cardMovements, nil
+}
+
+//#endregion
