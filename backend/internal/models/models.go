@@ -72,3 +72,14 @@ type User struct {
 }
 
 //#endregion
+
+// #region Card Movement
+type CardMovement struct {
+	ID           int64     `json:"id"`
+	CardID       string    `json:"card_id"`
+	FromColumnID string    `json:"from_column_id"`
+	ToColumnID   string    `json:"to_column_id"`
+	MovedAt      time.Time `json:"moved_at"`
+}
+
+//#endregion
