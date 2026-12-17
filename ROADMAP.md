@@ -4,7 +4,7 @@ Work through these in order. Don't add several at once.
 
 | # | Step | Description | Status |
 | --- | --- | --- | --- |
-| 0a | **Go** | the Go syntax the whole roadmap uses: `LEARNING_GO.md`, quiz in `QUIZ_GO.md` | ✅ |
+| 0a | **Go** | the Go syntax the whole roadmap uses: `LEARNING_GO.md`, quiz in `QUIZ_GO.md` | ✅ ✅ |
 | 0b | **SQL** | the SQL and Postgres the whole roadmap uses: `LEARNING_SQL.md`, quiz in `QUIZ_SQL.md` | ✅ |
 | 1 | **CRUD** | create, read, update and delete boards, columns and cards; routes with path patterns (`GET /boards/{id}`); one handler and one store method per operation | ✅ ✅ |
 | 2 | **HTTP fundamentals** | status codes, JSON encode/decode, validation, path/query params, consistent errors, Content-Type, request lifecycle, `context.Context` | ✅ ✅ |
@@ -14,7 +14,7 @@ Work through these in order. Don't add several at once.
 | 6 | **Database tooling** | what `database/sql` boilerplate costs, then the alternatives: sqlx (maps SQL results into structs), sqlc (generates Go code from SQL), ORMs (generate SQL from Go code). Convert one store file to sqlc and compare. Plus **migrations**: numbered SQL files (e.g. with goose or golang-migrate) that build every database the same way, replacing the hand-run SQL in `README.md` and preventing schema drift. Plus **indexes and query cost**: Big O (a full table scan is O(n), an index lookup is O(log n)), why Postgres indexes are B-trees, reading `EXPLAIN ANALYZE`, and adding the missing `cards.column_id` index in a migration. | ✅ ✅ |
 | 7 | **Collaboration** | workspaces (teams) own boards; users join them through `workspace_members` with a role (`owner`, `editor`, `viewer`). Every user gets a personal workspace. Role-based access control: non-members get `404`, a viewer who tries to edit gets `403`. Invite and remove members. Move `boards.owner_id` to `boards.workspace_id` with a data migration. Two different people can now move the same card, so step 5's race becomes real. | ✅ |
 | 8 | **WebSockets** | real-time board updates, hub/broadcast pattern, connection lifecycle, heartbeats, disconnect cleanup, backpressure |  |
-| 9 | **Background workers** | the queue data structure (first in, first out), then an in-process job queue (`chan Job` + worker goroutines) for audit events and notifications |  |
+| 9 | **Background workers** | the queue data structure (first in, first out), then an in-process job queue (`chan Job` + worker goroutines) for audit events and notifications. Plus a brief overview of **message queues** (awareness only, nothing built): Kafka, RabbitMQ and AWS SQS, what each is for, and when a team needs one instead of an in-process queue |  |
 | 10 | **Caching / Redis** | cache-aside (read Redis first; on a miss, read Postgres and store the result with an expiry time); clearing a cached value when the data changes; what's worth caching and what isn't; Redis as shared state when several API servers run at once |  |
 | 11 | **Observability** | structured logging with `log/slog`, request IDs, latency and query timing, error tracking, metrics |  |
 | 12 | **Testing** | unit tests vs integration tests; fakes vs a real Postgres; table-driven tests; `httptest`; the race detector; coverage; testing WebSockets and background workers |  |
