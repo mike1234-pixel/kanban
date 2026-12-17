@@ -907,7 +907,21 @@ for {                                        // repeat for ever
 Also:
 
 - The value that arrives is the current time. It's ignored here, because all that matters is that 30 seconds have passed.
-- Because `ticker.C` is a channel, it can be a case in a `select`. That's how step 8 uses it.
+- `30 * time.Second` is the **gap between ticks**, not how long the loop runs for.
+- **This loop never ends**, so `ticker.Stop()` never runs. Real code needs a way out. Step 8 uses a `select` with `ctx.Done()`:
+
+  ```go
+  for {
+  	select {
+  	case <-ticker.C:     // every 30 seconds
+  		sendPing()
+  	case <-ctx.Done():   // the browser has disconnected
+  		return           // ends the loop and the function, so ticker.Stop() runs
+  	}
+  }
+  ```
+
+  It pings every 30 seconds **until the browser disconnects**.
 - In TypeScript: `setInterval(sendPing, 30_000)`, and `ticker.Stop()` is `clearInterval`.
 
 **Measuring how long something took:**
