@@ -226,3 +226,29 @@ func (h *CardHandler) MoveCard(w http.ResponseWriter, r *http.Request) {
 }
 
 //#endregion
+
+// #region Get Card Movements
+func (h *CardHandler) GetCardMovements(w http.ResponseWriter, r *http.Request) {
+	user, ok := currentUser(w, r)
+
+	if !ok {
+		return
+	}
+
+	id := r.PathValue("id")
+
+	cardMovements, err := h.Store.GetCardMovements(r.Context(), id, user.ID)
+
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, codeCardNotFound, "Card not found")
+		return
+	case err != nil:
+		writeInternalError(w, r, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, cardMovements)
+}
+
+// #endregion
