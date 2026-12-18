@@ -45,7 +45,7 @@ Goal: finish by the end of April 2027, about two weeks per step. Step sizes vary
 | 7 – 13 Dec           | Side quest: multi-agent AI workflows ✅          |
 | 14 Dec – 3 Jan 2027  | 7. Collaboration (3 weeks, includes holidays) ✅ |
 | Early Jan (1 week)   | Side quest: AI tooling ✅                        |
-| Early Jan (few days) | Side quest: hands-on endpoint                    |
+| Early Jan (few days) | Side quest: hands-on endpoint ✅                 |
 | 4 – 17 Jan           | 8. WebSockets                                    |
 | 18 – 31 Jan          | 9. Background workers                            |
 | 1 – 14 Feb           | 10. Caching / Redis                              |
