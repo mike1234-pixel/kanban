@@ -132,7 +132,11 @@ One query loads a list, then one more query runs for **each** item: 1 query for 
 
 ### Eventual consistency
 
-When data is copied to several servers, a copy can be out of date for a moment, then catches up. For example, you rename a card, and a read from a copy still shows the old title for a second. Fine for a like count, not for a bank balance.
+One main database takes all the writes, and copies of it (**read replicas**) handle reads. A change takes a moment to reach the copies, so a read from one can be briefly out of date.
+
+For example, you rename a card, and a read from a copy still shows the old title for a second. Fine for a like count, not for a bank balance.
+
+- **The fix:** when the answer has to be right, read from the **main** database, not a copy. A bank withdrawal locks the account row there, checks the balance and takes off the money in one transaction. This is called **strong consistency**.
 
 ## 1. CRUD
 
