@@ -390,6 +390,41 @@ func TestMoveCard(t *testing.T) {
 
 // #endregion
 
+// #region Get Card Movements
+func TestGetCardMovements(t *testing.T) {
+	t.Run("returns the card's movements", func(t *testing.T) {
+		handler := CardHandler{
+			Store: testStore{getCardMovements: func(cardID, userID string) ([]models.CardMovement, error) {
+				if cardID != "card-id" {
+					t.Fatalf("cardID = %q, want %q", cardID, "card-id")
+				}
+				if userID != testUser.ID {
+					t.Fatalf("userID = %q, want %q", userID, testUser.ID)
+				}
+
+				return []models.CardMovement{
+					{ID: 1, CardID: "card-id", FromColumnID: "todo-id", ToColumnID: "done-id"},
+				}, nil
+			}},
+		}
+
+		request := httptest.NewRequest("GET", "/cards/card-id/movements", nil)
+		request.SetPathValue("id", "card-id")
+		response := httptest.NewRecorder()
+
+		handler.GetCardMovements(response, asUser(request))
+
+		if response.Code != 200 {
+			t.Fatalf("status = %d, want 200", response.Code)
+		}
+		if !strings.Contains(response.Body.String(), "done-id") {
+			t.Fatalf("body = %s, want it to contain done-id", response.Body.String())
+		}
+	})
+}
+
+// #endregion
+
 // #region Update Card
 func TestUpdateCard(t *testing.T) {
 	const cardID = "c2ee0000-0000-4000-8000-000000000001"
