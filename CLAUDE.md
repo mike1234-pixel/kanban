@@ -144,7 +144,9 @@ Ticks in `ROADMAP.md` show how well I know each step. I add them by hand; don't 
 
 <!-- Update this as you progress -->
 
-Working on: side quest "Hands-on: write an endpoint" (`GET /cards/{id}/movements`, see `ROADMAP.md`). I write the Go myself; review it and point out problems, but don't fix them. Steps 1–7 are complete, and so is the AI tooling side quest. Step 8 (WebSockets) comes after.
+Next: step 8 (WebSockets), starting in January 2027 after a Christmas break. Begin with the write-up (step 1 of the workflow). Steps 1–7 are complete, and so are the AI tooling and hands-on side quests.
+
+- Done: side quest "Hands-on: write an endpoint", 17–18 Dec (#11). I wrote `GET /cards/{id}/movements` in Go myself (model, store query, handler, route, fake store and first test); Claude reviewed, and wrote the 404 test. Any member can read a card's history, oldest first; `[]` if it never moved.
 
 - Done: side quest on AI tooling (`LEARNING.md` and quiz 151–169), 9–13 Dec.
   - Hook: `.claude/settings.json` runs `.claude/hooks/go-vet.sh` after every `Edit`/`Write`; for `.go` files it runs `go vet ./...` and shows problems (exit 2).
