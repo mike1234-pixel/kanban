@@ -94,7 +94,7 @@ Short summaries of concepts every backend developer should know, whether or not 
 
 ### CORS
 
-A browser rule: JavaScript on one site can't read responses from another site unless that site allows it, with a header such as `Access-Control-Allow-Origin: https://kanban.com`. We don't need it, because Vite's proxy makes the frontend and the API look like one site.
+It's an allow list. It's a list of the other sites allowed to read our API's responses, and it's empty by default, so none can.
 
 ### CSRF and XSS
 
