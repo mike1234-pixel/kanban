@@ -23,10 +23,12 @@ import (
 // immediately with a nil-interface panic.
 type testStore struct {
 	store.Store
-	saveBoard  func(board models.Board, userID string) error
-	getBoard   func(id, ownerID string) (models.Board, error)
-	getColumns func(boardID, ownerID string) ([]models.Column, error)
-	moveCard   func(id, columnID, ownerID string) (bool, error)
+	saveBoard        func(board models.Board, userID string) error
+	getBoard         func(id, ownerID string) (models.Board, error)
+	getColumns       func(boardID, ownerID string) ([]models.Column, error)
+	moveCard         func(id, columnID, ownerID string) (bool, error)
+	getCardMovements func(cardID, userID string) ([]models.CardMovement, error)
+
 	saveUser   func(models.User) error
 	getUser    func(string) (models.User, error)
 	updateUser func(models.User) (bool, error)
@@ -129,6 +131,10 @@ func (s testStore) GetBoardByID(_ context.Context, id, ownerID string) (models.B
 
 func (s testStore) GetColumnsWithCards(_ context.Context, boardID, ownerID string) ([]models.Column, error) {
 	return s.getColumns(boardID, ownerID)
+}
+
+func (s testStore) GetCardMovements(_ context.Context, cardID, userID string) ([]models.CardMovement, error) {
+	return s.getCardMovements(cardID, userID)
 }
 
 func (s testStore) MoveCard(_ context.Context, id, columnID, ownerID string) (bool, error) {
