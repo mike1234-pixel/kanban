@@ -200,6 +200,20 @@ Example: two sign-ups with `ada@example.com` give **`23505`** (unique). Deleting
 It also means a typo like `"2305"` can only happen in one place.
 </details>
 
+### Normalisation
+
+**50.** What is the main aim of normalisation?
+
+- [x] Storing each fact once
+- [ ] Making every query faster
+- [ ] Putting all the data in one table
+- [ ] Encrypting private columns
+
+<details><summary>Answer</summary>
+
+If every card stored its column's title, renaming "To do" would mean changing every card. With `column_id`, **you change one row in `columns`**. The cost is that reading the title needs a `JOIN`.
+</details>
+
 ### Quoting names
 
 **9.** Why is the cards column written `"order"`, with double quotes?
@@ -472,6 +486,62 @@ After `00003`, `boards` had `count(*)` = 4 but **`count(workspace_id)` = 0**, be
 <details><summary>Answer</summary>
 
 Each query could return rows in a different order. **`ORDER BY created_at DESC` fixes the order**, so page 2 really follows page 1.
+</details>
+
+### `GROUP BY`, `HAVING` and totals
+
+**51.** What's the difference between `WHERE` and `HAVING`?
+
+- [ ] `WHERE` is for text; `HAVING` is for numbers
+- [ ] `WHERE` filters groups; `HAVING` filters rows
+- [x] `WHERE` filters rows before grouping; `HAVING` filters groups after
+- [ ] None: `HAVING` is the older name
+
+<details><summary>Answer</summary>
+
+`WHERE count(*) > 5` fails, because **the count doesn't exist until the rows are grouped**. `HAVING count(*) > 5` runs after that, so it works.
+</details>
+
+### Subqueries
+
+**52.** What is a subquery?
+
+- [ ] A query that runs in the background
+- [x] A query inside another query
+- [ ] A query on a smaller table
+- [ ] A saved query with a name
+
+<details><summary>Answer</summary>
+
+In `WHERE column_id IN (SELECT id FROM columns WHERE title = 'Done')`, **the inner query gives a list of IDs**, and the outer one finds the cards in those columns.
+</details>
+
+### Upsert: `ON CONFLICT`
+
+**53.** What does an upsert do?
+
+- [ ] Updates every row in the table
+- [ ] Inserts a row at the top of the table
+- [ ] Inserts two rows in one transaction
+- [x] Inserts a row, or updates it if it already exists
+
+<details><summary>Answer</summary>
+
+**It's one statement**, so two requests at once can't both find nothing and both insert. `ON CONFLICT` needs a `UNIQUE` or primary key rule on those columns, to know what counts as already existing.
+</details>
+
+### `DISTINCT`, `LIKE` and `COALESCE`
+
+**54.** What does `COALESCE(description, 'No description')` return when `description` is `NULL`?
+
+- [ ] `NULL`
+- [x] `'No description'`
+- [ ] An error
+- [ ] An empty string
+
+<details><summary>Answer</summary>
+
+`COALESCE` returns **the first value that isn't `NULL`**. An empty string `''` isn't `NULL`, so a card with an empty description would still return `''`.
 </details>
 
 ## Performance

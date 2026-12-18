@@ -33,6 +33,7 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Choosing a data structure](#choosing-a-data-structure)
   - [`any`](#any)
   - [Type assertions](#type-assertions)
+  - [Generics](#generics)
 - [Functions and methods](#functions-and-methods)
   - [Parameters that share a type](#parameters-that-share-a-type)
   - [Methods and receivers](#methods-and-receivers)
@@ -45,6 +46,7 @@ Quick reference for the Go syntax used in this project. Examples come from the c
   - [Sentinel errors](#sentinel-errors)
   - [Wrapping](#wrapping)
   - [`errors.As`](#errorsas)
+  - [`panic` and `recover`](#panic-and-recover)
 - [Testing](#testing)
   - [Table-driven tests](#table-driven-tests)
   - [`httptest.NewServer`](#httptestnewserver)
@@ -521,6 +523,17 @@ In this codebase: `ctx.Value(userKey)` returns `any`, so `userFromContext` uses 
 - Always use the `, ok` form. Without it (`ctx.Value(userKey).(models.User)` alone), a wrong type panics.
 - Same comma-ok shape as a map lookup: `v, ok := m[key]`.
 
+### Generics
+
+A function that works with several types, where `T` stands for whichever type you pass in. It's the same idea as `<T>` in TypeScript.
+
+```go
+func First[T any](items []T) T { return items[0] }
+
+First([]string{"a", "b"})   // "a"
+First([]int{1, 2})          // 1
+```
+
 ## Functions and methods
 
 ### Parameters that share a type
@@ -688,6 +701,20 @@ Both variables now hold the same error, but you can do more with `pqErr`:
 - `&pqErr` is a pointer, because `errors.As` has to change your variable.
 - To show an error to a person, printing `err` is enough. Use `errors.As` when the code needs a field to make a decision: `isUniqueViolation` in `store/postgres.go` checks the code, so a taken email gets a `409` instead of a `500`.
 - In TypeScript: `if (err instanceof PostgresError) { err.code }`. Go never changes a variable's type, so it needs the second variable.
+
+### `panic` and `recover`
+
+A `panic` stops the program, unless a deferred function calls `recover()`. Panics are for bugs, such as using a `nil` pointer; expected failures return an `error`.
+
+```go
+defer func() {
+	if r := recover(); r != nil {
+		slog.Error("panic", "reason", r)   // log it instead of crashing
+	}
+}()
+```
+
+- `net/http` already recovers a panic in a handler, so one bad request doesn't stop the API. A panic in a goroutine **you** start still stops the whole program.
 
 ## Testing
 

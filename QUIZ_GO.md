@@ -838,6 +838,20 @@ Example: `n := v.(int)` when `v` holds `"hello"` **stops the program with a pani
 `n, ok := v.(int)` gives `ok = false` instead, and the code can return an error like `401`.
 </details>
 
+### Generics
+
+**104.** In `func First[T any](items []T) T`, what is `T`?
+
+- [ ] A type called `T`, defined elsewhere
+- [ ] Always a string
+- [x] A stand-in for whichever type you pass in
+- [ ] A pointer to the slice
+
+<details><summary>Answer</summary>
+
+`First([]string{"a"})` returns a `string`, and `First([]int{1})` returns an `int`. **Go still checks the types**, which it couldn't do if the function took and returned plain `any`.
+</details>
+
 ## Functions and methods
 
 ### Parameters that share a type
@@ -1117,6 +1131,20 @@ It's the same with `h.Store`: it holds a `*PostgresStore`, but a handler can't w
 Go never changes a variable's type, so `err` stays an `error`. **`pqErr` holds the same error as a `*pq.Error`**, so `pqErr.Code` works.
 
 `isUniqueViolation` uses it to spot `"23505"`, so signing up with `ada@example.com` twice gets a `409`, not a `500`.
+</details>
+
+### `panic` and `recover`
+
+**105.** What does `recover()` do?
+
+- [x] Stops a panic from ending the program
+- [ ] Undoes a database transaction
+- [ ] Restarts a goroutine that finished
+- [ ] Retries the function that failed
+
+<details><summary>Answer</summary>
+
+It only works **inside a deferred function**. `net/http` does this for handlers, but step 9's worker goroutines will need their own, or one bad job could stop the API.
 </details>
 
 ## Testing

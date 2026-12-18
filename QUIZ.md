@@ -2,6 +2,148 @@
 
 Recall questions on the concepts in `LEARNING.md`. Try answering before opening each answer.
 
+## Backend fundamentals
+
+### CORS
+
+**170.** What does CORS control?
+
+- [ ] Which users can log in to the API
+- [x] Whether JavaScript on one site can read another site's responses
+- [ ] How many requests a site can send
+- [ ] Whether a request is encrypted
+
+<details><summary>Answer</summary>
+
+**The browser enforces it**, not the API, so `curl` ignores it. In development, Vite's proxy sends `/boards` on to `:8080`, so the browser only sees one site.
+</details>
+
+### CSRF and XSS
+
+**171.** What's the difference between CSRF and XSS?
+
+- [ ] CSRF steals passwords; XSS steals cookies
+- [ ] CSRF attacks the database; XSS attacks the server
+- [x] CSRF: another site uses your cookie. XSS: bad JavaScript runs on our page
+- [ ] They're two names for the same attack
+
+<details><summary>Answer</summary>
+
+**CSRF uses your login from outside; XSS runs code inside the page.** On our session cookie, `SameSite=Lax` guards against CSRF, and `HttpOnly` keeps the cookie from XSS scripts.
+</details>
+
+### OAuth
+
+**172.** With "Log in with Google", what does our API never see?
+
+- [x] The user's Google password
+- [ ] The user's email address
+- [ ] The user's name
+- [ ] A code from Google
+
+<details><summary>Answer</summary>
+
+**The password is only typed into Google's own page.** Google sends back a code, and our API swaps it for details such as the user's email.
+</details>
+
+### DNS and TLS
+
+**173.** What do DNS and TLS do?
+
+- [ ] DNS encrypts; TLS finds the server
+- [ ] DNS stores cookies; TLS checks passwords
+- [ ] DNS routes requests to handlers; TLS speeds them up
+- [x] DNS finds the server's IP address; TLS encrypts the connection
+
+<details><summary>Answer</summary>
+
+For `https://kanban.com`: **DNS gives the IP address, the browser connects over TCP, then TLS encrypts the connection**. Only then is the HTTP request sent.
+</details>
+
+### REST vs GraphQL
+
+**174.** What does a GraphQL client choose that a REST client usually can't?
+
+- [ ] The status code
+- [x] Exactly which fields come back
+- [ ] The database to query
+- [ ] The encryption used
+
+<details><summary>Answer</summary>
+
+`GET /boards/123` always returns the whole board. In GraphQL, **the query lists the fields**, e.g. `{ board(id: "123") { title } }` returns only the title.
+</details>
+
+### Webhooks
+
+**175.** What is a webhook?
+
+- [ ] A WebSocket that stays open
+- [ ] A React hook that fetches data
+- [x] A request another service sends to our API when something happens
+- [ ] A job that asks another service for news every minute
+
+<details><summary>Answer</summary>
+
+**The other service makes the call.** When a payment succeeds, Stripe sends a `POST` to our API, so we don't have to ask "paid yet?" every few seconds.
+</details>
+
+### Connection pools
+
+**176.** Why does the API use a pool of database connections?
+
+- [x] Opening a connection is slow, so it reuses open ones
+- [ ] Each user needs a private connection
+- [ ] Postgres allows one query per connection, ever
+- [ ] It keeps a backup if a query fails
+
+<details><summary>Answer</summary>
+
+`SetMaxOpenConns(25)` in `postgres.go` sets the limit. **`defer rows.Close()` gives a connection back**: forget it 25 times and every new request waits.
+</details>
+
+### The N+1 problem
+
+**177.** How do you fix an N+1 problem?
+
+- [ ] Add an index to every column
+- [ ] Run the N queries in goroutines
+- [ ] Use more database connections
+- [x] Load all the items' data in one query
+
+<details><summary>Answer</summary>
+
+20 columns with one card query each is 21 trips to Postgres. `GetColumnsWithCards` **gets all the board's cards in one query**, however many columns there are.
+</details>
+
+### SQL vs NoSQL
+
+**178.** Which is a typical strength of a SQL database like Postgres?
+
+- [ ] Storing data with no fixed columns
+- [x] Linking data across tables with joins and foreign keys
+- [ ] Never needing a schema change
+- [ ] Needing no disk space
+
+<details><summary>Answer</summary>
+
+Our data is connected: workspaces → boards → columns → cards. **Joins and foreign keys fit that well.** Postgres can still hold flexible data in a `JSONB` column.
+</details>
+
+### Eventual consistency
+
+**179.** What does "eventually consistent" mean?
+
+- [ ] Every read always shows the latest write
+- [ ] Data is checked once a day
+- [x] A copy may be out of date briefly, then catches up
+- [ ] Writes are undone if a server is slow
+
+<details><summary>Answer</summary>
+
+With a read replica (step 14), a renamed card can **show its old title for a moment**, until the copy gets the change.
+</details>
+
 ## 1. CRUD
 
 **1.** What does CRUD stand for, and which HTTP method goes with each?

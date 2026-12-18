@@ -4,6 +4,17 @@ Quick reference for the roadmap concepts I've learned.
 
 ## Contents
 
+- [Backend fundamentals](#backend-fundamentals)
+  - [CORS](#cors)
+  - [CSRF and XSS](#csrf-and-xss)
+  - [OAuth](#oauth)
+  - [DNS and TLS](#dns-and-tls)
+  - [REST vs GraphQL](#rest-vs-graphql)
+  - [Webhooks](#webhooks)
+  - [Connection pools](#connection-pools)
+  - [The N+1 problem](#the-n1-problem)
+  - [SQL vs NoSQL](#sql-vs-nosql)
+  - [Eventual consistency](#eventual-consistency)
 - [1. CRUD](#1-crud)
 - [2. HTTP Fundamentals](#2-http-fundamentals)
   - [Status codes](#status-codes)
@@ -76,6 +87,52 @@ Quick reference for the roadmap concepts I've learned.
   - [Models, cost and effort](#models-cost-and-effort)
   - [Loop engineering](#loop-engineering)
   - [Evals](#evals)
+
+## Backend fundamentals
+
+Short summaries of concepts every backend developer should know, whether or not this project uses them.
+
+### CORS
+
+A browser rule: JavaScript on one site can't read responses from another site unless that site allows it, with a header such as `Access-Control-Allow-Origin: https://kanban.com`. We don't need it, because Vite's proxy makes the frontend and the API look like one site.
+
+### CSRF and XSS
+
+- **CSRF:** another site makes your browser send a request to our API, and your cookie goes with it. `SameSite=Lax` on our session cookie stops this for `POST`, `PUT` and `DELETE`.
+- **XSS:** an attacker gets their own JavaScript to run on our page, e.g. through a card title. React prevents most of it by showing text as text, and `HttpOnly` stops scripts reading the cookie.
+
+### OAuth
+
+How "Log in with Google" works. Google checks the password and sends our API a code, which the API swaps for the user's details, so we never see their Google password.
+
+### DNS and TLS
+
+- **DNS** turns a name (`kanban.com`) into the server's IP address (`203.0.113.5`). It happens before the browser connects.
+- **TLS** encrypts the connection and proves the server is the real one. It's the "S" in HTTPS.
+
+### REST vs GraphQL
+
+**REST** has many URLs, and each returns a fixed set of data (`GET /boards/123`). **GraphQL** has one URL, and the client's query lists exactly the fields it wants; that's flexible, but more work to build, cache and secure.
+
+### Webhooks
+
+Another service calls **our** API when something happens, so we don't have to keep asking. For example, Stripe sends a `POST` to `/webhooks/stripe` when a payment succeeds.
+
+### Connection pools
+
+Opening a database connection is slow, so the API keeps some open and reuses them. `*sql.DB` is the pool: ours allows 25 connections, and a request waits if all 25 are busy.
+
+### The N+1 problem
+
+One query loads a list, then one more query runs for **each** item: 1 query for 20 columns, then 20 more for their cards. Fix it by loading all the cards in one query, with a `JOIN` or `IN`.
+
+### SQL vs NoSQL
+
+**SQL** databases (Postgres) store rows in tables with fixed columns, linked by foreign keys. **NoSQL** databases (e.g. MongoDB, DynamoDB) store data in other shapes, such as JSON documents: more flexible and easier to spread over many servers, but usually weaker at joins. Postgres is a good default.
+
+### Eventual consistency
+
+When data is copied to several servers, a copy can be out of date for a moment, then catches up. For example, you rename a card, and a read from a copy still shows the old title for a second. Fine for a like count, not for a bank balance.
 
 ## 1. CRUD
 

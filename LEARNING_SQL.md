@@ -10,6 +10,7 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [Column types](#column-types)
   - [`JSONB`](#jsonb)
   - [Constraints](#constraints)
+  - [Normalisation](#normalisation)
   - [Quoting names](#quoting-names)
 - [Queries](#queries)
   - [`SELECT`](#select)
@@ -21,6 +22,10 @@ Quick reference for the SQL and Postgres used in this project. Examples come fro
   - [`count(*)`](#count)
   - [`NULL` and `IS NULL`](#null-and-is-null)
   - [`LIMIT` and `OFFSET`](#limit-and-offset)
+  - [`GROUP BY`, `HAVING` and totals](#group-by-having-and-totals)
+  - [Subqueries](#subqueries)
+  - [Upsert: `ON CONFLICT`](#upsert-on-conflict)
+  - [`DISTINCT`, `LIKE` and `COALESCE`](#distinct-like-and-coalesce)
 - [Performance](#performance)
   - [Indexes](#indexes)
   - [`EXPLAIN`](#explain)
@@ -124,6 +129,10 @@ Rules the database enforces on every write, whatever the Go code does.
 - **Error codes starting with `23` are all constraint violations.** Worth knowing by heart: `23505` (unique), the most common. Look the rest up in the Postgres docs ("Appendix A: PostgreSQL Error Codes").
 - In Go, never write a code bare: give it a named constant, e.g. `uniqueViolation = "23505"` in `store/postgres.go`.
 
+### Normalisation
+
+Splitting data into tables so each fact is stored **once**. A card stores `column_id`, not the column's title, so renaming a column changes one row instead of every card in it.
+
 ### Quoting names
 
 `"order"` has double quotes because `ORDER` is an SQL keyword (`ORDER BY`). Quotes let a keyword be used as a column name. Avoid it in new tables: pick a name like `position`.
@@ -206,6 +215,7 @@ Adding `WHERE s.token_hash = $1` keeps only the row for one token. That is `GetS
 
 - `s` and `u` are **aliases** for the table names. `s.user_id` means `sessions.user_id`. They are needed when both tables have a column with the same name (`created_at`).
 - A row with no match is left out of the result. This is called an inner join, and it's what `JOIN` means on its own.
+- An **outer join** keeps rows with no match, and fills the missing columns with `NULL`. `LEFT JOIN` is the common one: it keeps every row of the **first** table. Example: `FROM columns col LEFT JOIN cards ca ON ca.column_id = col.id` still lists a column with no cards, with `NULL` for the card's title. A plain `JOIN` would leave that column out. Not used in this project yet.
 - The `ON` condition is usually the foreign key: `sessions.user_id REFERENCES users(id)`.
 
 ### Writes that check another table
@@ -308,6 +318,46 @@ LIMIT 20 OFFSET 40;   -- page 3: skip 40 rows, return the next 20
 - `OFFSET` = `(page - 1) * 20`.
 - Always use it with `ORDER BY`, or the pages can overlap.
 - Postgres still reads the skipped rows, so very deep pages get slower.
+
+### `GROUP BY`, `HAVING` and totals
+
+`GROUP BY` puts rows into groups and returns **one row per group**. `count`, `sum`, `avg`, `min` and `max` then work out a value for each group.
+
+```sql
+SELECT column_id, count(*) AS cards
+FROM cards
+GROUP BY column_id        -- one row per column
+HAVING count(*) > 5;      -- only columns with more than 5 cards
+```
+
+- `WHERE` filters rows **before** grouping; `HAVING` filters groups **after**.
+
+### Subqueries
+
+A query inside another query. The inner one gives the outer one a list or a value to use.
+
+```sql
+SELECT title FROM cards
+WHERE column_id IN (SELECT id FROM columns WHERE title = 'Done');
+```
+
+### Upsert: `ON CONFLICT`
+
+Inserts a row, or updates it if it already exists, in one statement. Here, adding a member who is already in the workspace changes their role instead of failing:
+
+```sql
+INSERT INTO workspace_members (workspace_id, user_id, role)
+VALUES ($1, $2, 'editor')
+ON CONFLICT (workspace_id, user_id) DO UPDATE SET role = EXCLUDED.role;
+```
+
+- `EXCLUDED` is the row you tried to insert.
+
+### `DISTINCT`, `LIKE` and `COALESCE`
+
+- **`DISTINCT`** removes duplicate rows: `SELECT DISTINCT title FROM columns`.
+- **`LIKE`** matches part of a text, where `%` means "anything": `WHERE title LIKE '%bug%'`. `ILIKE` ignores capitals.
+- **`COALESCE`** returns the first value that isn't `NULL`: `COALESCE(description, 'No description')`.
 
 ## Performance
 
