@@ -421,6 +421,22 @@ func TestGetCardMovements(t *testing.T) {
 			t.Fatalf("body = %s, want it to contain done-id", response.Body.String())
 		}
 	})
+
+	t.Run("returns not found when the card doesn't exist", func(t *testing.T) {
+		handler := CardHandler{
+			Store: testStore{getCardMovements: func(string, string) ([]models.CardMovement, error) {
+				return nil, store.ErrNotFound
+			}},
+		}
+
+		request := httptest.NewRequest("GET", "/cards/card-id/movements", nil)
+		request.SetPathValue("id", "card-id")
+		response := httptest.NewRecorder()
+
+		handler.GetCardMovements(response, asUser(request))
+
+		assertError(t, response, 404, codeCardNotFound)
+	})
 }
 
 // #endregion
