@@ -13,6 +13,7 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// #region Helpers
 // testStore connects to the Postgres from backend/.env. It skips the test if
 // there's no database, so go test ./... still works without Docker.
 func testStore(t *testing.T) *PostgresStore {
@@ -64,6 +65,9 @@ func seedBoard(t *testing.T, s *PostgresStore) board {
 	return b
 }
 
+// #endregion
+
+// #region Move Card Concurrent
 // TestMoveCardConcurrent moves the same card from two goroutines at once:
 // one to "doing", one to "done". Whichever runs second must see the first
 // move, so the history chains up: todo → X, then X → Y. Without FOR UPDATE,
@@ -124,6 +128,9 @@ func TestMoveCardConcurrent(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Helpers
 // columnName turns a column ID back into "todo", "doing" or "done" for messages.
 func columnName(b board, id string) string {
 	switch id {
@@ -137,6 +144,9 @@ func columnName(b board, id string) string {
 	return id
 }
 
+// #endregion
+
+// #region Move Card, Other Owner
 // TestMoveCardOtherOwner checks someone else's card is reported as not found.
 func TestMoveCardOtherOwner(t *testing.T) {
 	s := testStore(t)
@@ -152,6 +162,9 @@ func TestMoveCardOtherOwner(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Update Card Version
 // TestUpdateCardVersion saves two edits that both read version 1. The first
 // wins and bumps the card to version 2; the second must get ErrVersionConflict.
 func TestUpdateCardVersion(t *testing.T) {
@@ -178,6 +191,9 @@ func TestUpdateCardVersion(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Move Card Bumps Version
 // TestMoveCardBumpsVersion: an edit read before a move must conflict, or
 // saving it would put the card back in its old column.
 func TestMoveCardBumpsVersion(t *testing.T) {
@@ -194,6 +210,9 @@ func TestMoveCardBumpsVersion(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Cards By Role
 // TestCardsByRole checks that any member can read a card, an editor can add
 // and delete one, a viewer gets ErrForbidden, and a non-member ErrNotFound.
 func TestCardsByRole(t *testing.T) {
@@ -237,6 +256,9 @@ func TestCardsByRole(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Update Card By Role
 // TestUpdateCardByRole checks that an editor can edit a card, a viewer gets
 // ErrForbidden, a non-member ErrNotFound, and a column outside the caller's
 // workspaces ErrColumnNotFound.
@@ -268,6 +290,9 @@ func TestUpdateCardByRole(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Move Card By Role
 // TestMoveCardByRole checks that a viewer can't move a card (ErrForbidden)
 // and an editor can.
 func TestMoveCardByRole(t *testing.T) {
@@ -286,3 +311,5 @@ func TestMoveCardByRole(t *testing.T) {
 		t.Errorf("editor: got %v, %v; want true, nil", ok, err)
 	}
 }
+
+// #endregion

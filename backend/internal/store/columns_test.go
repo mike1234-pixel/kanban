@@ -8,6 +8,7 @@ import (
 	"kanban/internal/models"
 )
 
+// #region Get Columns With Cards One Board
 // TestGetColumnsWithCardsOneBoard checks a board only gets its own cards,
 // with another user's board and card in the database too (#9).
 func TestGetColumnsWithCardsOneBoard(t *testing.T) {
@@ -38,6 +39,9 @@ func TestGetColumnsWithCardsOneBoard(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Columns By Role
 // TestColumnsByRole checks that any member can read a column, an editor can
 // add, rename and delete one, a viewer gets ErrForbidden, and a non-member
 // gets ErrNotFound.
@@ -89,3 +93,5 @@ func TestColumnsByRole(t *testing.T) {
 		t.Errorf("editor delete: got %v, %v; want true, nil", ok, err)
 	}
 }
+
+// #endregion

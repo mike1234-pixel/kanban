@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// #region Helpers
 // assertError checks that a response uses the standard JSON error format with
 // the expected status and code.
 func assertError(t *testing.T, response *httptest.ResponseRecorder, status int, code string) {
@@ -30,6 +31,9 @@ func assertError(t *testing.T, response *httptest.ResponseRecorder, status int, 
 	}
 }
 
+// #endregion
+
+// #region Write Error
 func TestWriteError(t *testing.T) {
 	response := httptest.NewRecorder()
 
@@ -40,6 +44,9 @@ func TestWriteError(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Write Internal Error Hides Details
 func TestWriteInternalErrorHidesDetails(t *testing.T) {
 	request := httptest.NewRequest("GET", "/boards", nil)
 	response := httptest.NewRecorder()
@@ -51,3 +58,5 @@ func TestWriteInternalErrorHidesDetails(t *testing.T) {
 	}
 	assertError(t, response, 500, codeInternalError)
 }
+
+// #endregion

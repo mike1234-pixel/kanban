@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// #region Fake Store and Helpers
 // testStore overrides only the operations exercised by a test. Embedding the
 // interface keeps the fake focused; an unexpected store call will still fail
 // immediately with a nil-interface panic.
@@ -145,6 +146,9 @@ func testValidator() *validator.Validate {
 	return validator.New()
 }
 
+// #endregion
+
+// #region Create Board
 func TestCreateBoard(t *testing.T) {
 	t.Run("creates a valid board", func(t *testing.T) {
 		called := false
@@ -261,6 +265,9 @@ func TestCreateBoard(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Get Board
 func TestGetBoard(t *testing.T) {
 	handler := BoardHandler{
 		Store: testStore{getBoard: func(id, ownerID string) (models.Board, error) {
@@ -280,6 +287,9 @@ func TestGetBoard(t *testing.T) {
 	assertError(t, response, 404, codeBoardNotFound)
 }
 
+// #endregion
+
+// #region List Columns Requires Board ID
 func TestListColumnsRequiresBoardID(t *testing.T) {
 	handler := ColumnHandler{Store: testStore{}, Validate: testValidator()}
 	request := httptest.NewRequest("GET", "/columns", nil)
@@ -290,6 +300,9 @@ func TestListColumnsRequiresBoardID(t *testing.T) {
 	assertError(t, response, 400, codeBoardIDRequired)
 }
 
+// #endregion
+
+// #region Move Card
 func TestMoveCard(t *testing.T) {
 	t.Run("moves a card", func(t *testing.T) {
 		called := false
@@ -375,6 +388,9 @@ func TestMoveCard(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Update Card
 func TestUpdateCard(t *testing.T) {
 	const cardID = "c2ee0000-0000-4000-8000-000000000001"
 	body := func(version int) string {
@@ -445,6 +461,9 @@ func TestUpdateCard(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Create User
 func TestCreateUser(t *testing.T) {
 	t.Run("creates a valid user", func(t *testing.T) {
 		called := false
@@ -529,6 +548,9 @@ func TestCreateUser(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Update User
 func TestUpdateUser(t *testing.T) {
 	existing := func(string) (models.User, error) {
 		return models.User{ID: "user-id", Name: "Ada", Email: "ada@example.com"}, nil
@@ -586,6 +608,9 @@ func TestUpdateUser(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Login
 func TestLogin(t *testing.T) {
 	const userID = "4c85d3f2-e917-4a3f-929a-11b02499a33f"
 	hash, err := bcrypt.GenerateFromPassword([]byte("correct-horse"), bcrypt.MinCost)
@@ -658,6 +683,9 @@ func TestLogin(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region RequireAuth
 func TestRequireAuth(t *testing.T) {
 	ada := models.User{ID: "4c85d3f2-e917-4a3f-929a-11b02499a33f", Name: "Ada", Email: "ada@example.com"}
 
@@ -722,6 +750,9 @@ func TestRequireAuth(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Me Without RequireAuth
 func TestMeWithoutRequireAuthIsAServerError(t *testing.T) {
 	handler := AuthHandler{}
 	response := httptest.NewRecorder()
@@ -731,6 +762,9 @@ func TestMeWithoutRequireAuthIsAServerError(t *testing.T) {
 	assertError(t, response, 500, codeInternalError)
 }
 
+// #endregion
+
+// #region Logout
 func TestLogout(t *testing.T) {
 	logout := func(store testStore, cookie *http.Cookie) *httptest.ResponseRecorder {
 		handler := AuthHandler{Store: store}
@@ -793,6 +827,9 @@ func TestLogout(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Board Ownership
 func TestBoardOwnership(t *testing.T) {
 	const otherUserID = "9a1b2c3d-0000-4000-8000-000000000002"
 
@@ -899,6 +936,9 @@ func TestBoardOwnership(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Column Ownership
 func TestColumnOwnership(t *testing.T) {
 	const columnJSON = `{"id":"7d1e2f3a-0000-4000-8000-0000000000c1","board_id":"7d1e2f3a-0000-4000-8000-0000000000b1","title":"To do","position":0}`
 
@@ -977,6 +1017,9 @@ func TestColumnOwnership(t *testing.T) {
 	})
 }
 
+// #endregion
+
+// #region Create Card On Someone Else's Column
 func TestCreateCardOnSomeoneElsesColumnIs404(t *testing.T) {
 	var gotOwner string
 	handler := CardHandler{
@@ -997,6 +1040,9 @@ func TestCreateCardOnSomeoneElsesColumnIs404(t *testing.T) {
 	assertError(t, response, 404, codeColumnNotFound)
 }
 
+// #endregion
+
+// #region Create Card As Viewer
 func TestCreateCardAsViewerIs403(t *testing.T) {
 	handler := CardHandler{
 		Store:    testStore{saveCard: func(models.Card, string) (bool, error) { return false, store.ErrForbidden }},
@@ -1009,3 +1055,5 @@ func TestCreateCardAsViewerIs403(t *testing.T) {
 
 	assertError(t, response, 403, codeForbidden)
 }
+
+// #endregion

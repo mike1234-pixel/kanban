@@ -8,6 +8,7 @@ import (
 	"kanban/internal/models"
 )
 
+// #region Save Board Roles
 // TestSaveBoardRoles checks who may create a board in Ada's personal
 // workspace: Ada (owner) can, Bo (viewer) gets ErrForbidden, and Carol
 // (not a member) gets ErrNotFound.
@@ -42,6 +43,9 @@ func TestSaveBoardRoles(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Board Reads By Membership
 // TestBoardReadsByMembership checks that any member can read a board in
 // their workspace, and a non-member can't see it at all.
 func TestBoardReadsByMembership(t *testing.T) {
@@ -74,6 +78,9 @@ func TestBoardReadsByMembership(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Board Writes By Role
 // TestBoardWritesByRole checks that an editor can rename and delete a board,
 // a viewer gets ErrForbidden, and a non-member gets ErrNotFound.
 func TestBoardWritesByRole(t *testing.T) {
@@ -104,3 +111,5 @@ func TestBoardWritesByRole(t *testing.T) {
 		t.Errorf("editor delete: got %v, %v; want true, nil", ok, err)
 	}
 }
+
+// #endregion

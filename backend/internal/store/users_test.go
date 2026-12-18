@@ -9,6 +9,7 @@ import (
 	"kanban/internal/models"
 )
 
+// #region Helpers
 // seedUser signs up a user through SaveUser, so they also get a personal
 // workspace, and returns their id. The cleanup deletes the workspaces they
 // own before the user; DeleteUser itself would refuse while a test's other
@@ -52,6 +53,9 @@ func addMember(t *testing.T, s *PostgresStore, workspaceID, userID, role string)
 	}
 }
 
+// #endregion
+
+// #region Save User Creates Personal Workspace
 // TestSaveUserCreatesPersonalWorkspace checks that SaveUser writes all three
 // rows: the user, a workspace named after them, and their owner membership.
 func TestSaveUserCreatesPersonalWorkspace(t *testing.T) {
@@ -71,6 +75,9 @@ func TestSaveUserCreatesPersonalWorkspace(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Get Workspaces
 // TestGetWorkspaces checks a new user sees exactly one workspace: their
 // personal one, as owner.
 func TestGetWorkspaces(t *testing.T) {
@@ -86,6 +93,9 @@ func TestGetWorkspaces(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Add Member
 // TestAddMember checks that an owner can invite by email, the invitee then
 // sees the workspace, a second invite is ErrMemberExists, and an editor
 // can't invite (ErrForbidden).
@@ -116,6 +126,9 @@ func TestAddMember(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Update And Remove Member
 // TestUpdateAndRemoveMember checks that an owner can change a role and
 // remove a member, an editor can't, and a non-member target is
 // ErrMemberNotFound.
@@ -145,6 +158,9 @@ func TestUpdateAndRemoveMember(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Last Owner
 // TestLastOwner checks that the only owner can't be demoted or removed.
 func TestLastOwner(t *testing.T) {
 	s := testStore(t)
@@ -160,6 +176,9 @@ func TestLastOwner(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Last Owner Concurrent
 // TestLastOwnerConcurrent has two owners demote each other at the same moment,
 // many times. Without the FOR UPDATE lock, both could see "two owners" and
 // both succeed, leaving none. With it, exactly one succeeds every time.
@@ -197,6 +216,9 @@ func TestLastOwnerConcurrent(t *testing.T) {
 	}
 }
 
+// #endregion
+
+// #region Delete User Workspaces
 // TestDeleteUserWorkspaces checks that deleting a user deletes the
 // workspace only they were in, along with its boards, and refuses while
 // they're the only owner of a workspace that others are in.
@@ -223,3 +245,5 @@ func TestDeleteUserWorkspaces(t *testing.T) {
 		t.Error("their workspace's board is still there")
 	}
 }
+
+// #endregion

@@ -12,6 +12,7 @@ import (
 	"kanban/internal/store"
 )
 
+// #region Fake Card Store
 // memCardStore keeps cards in a map and does the same version check as
 // PostgresStore.UpdateCard, but in Go memory instead of in the database.
 // Requests run in their own goroutines, so mu guards cards: only one goroutine
@@ -47,6 +48,9 @@ func (s *memCardStore) GetCardByID(_ context.Context, id, _ string) (models.Card
 	return s.cards[id], nil
 }
 
+// #endregion
+
+// #region Update Card Concurrent
 // TestUpdateCardConcurrent sends 10 saves of the same card at once, all with
 // version 1, like 10 tabs that opened the editor together. Exactly one should
 // win; the other 9 must get 409. Run it with go test -race.
@@ -90,3 +94,5 @@ func TestUpdateCardConcurrent(t *testing.T) {
 		t.Fatalf("got %d wins and %d conflicts; want 1 and %d", wins, conflicts, saves-1)
 	}
 }
+
+// #endregion

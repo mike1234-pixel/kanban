@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// #region Session Lifecycle
 // TestSessionLifecycle creates a session, reads its user back, then deletes
 // it. It checks the sqlc-generated queries behind sessions.go.
 func TestSessionLifecycle(t *testing.T) {
@@ -31,3 +32,5 @@ func TestSessionLifecycle(t *testing.T) {
 		t.Fatalf("after delete: got user %q, err %v; want none", user.ID, err)
 	}
 }
+
+// #endregion
